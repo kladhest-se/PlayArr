@@ -1,5 +1,5 @@
 package="PlayArr"
-version="0.1.0-0066"
+version="0.1.0-0067"
 displayname="PlayArr"
 description="Manage YouTube creators, SVT Play and TV4 Play. At each package start DSM grants sc-playarr read/write access to the download-playarr share, creating it if needed. Launch PlayArr from the DSM main menu. Version 0.1.0, built 2026-12-28."
 arch="broadwellnk"
