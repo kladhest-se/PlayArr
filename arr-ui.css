@@ -511,3 +511,7 @@ dialog.settingsEditor[open] .arrChoices button:enabled::after{content:'›';font
 #linkEditor>.drawerBody>label input:not([type=checkbox]){width:100%;margin-top:7px}
 #modal[open] #linkEditor>.actions:last-child{position:static;margin:0;padding:16px 24px}
 #modal[open] #linkEditor>.actions:last-child:before{display:none}
+
+.updateLog progress{width:100%;accent-color:var(--arr-accent)}
+.updateLog ol{list-style:none;padding:0;line-height:1.55;font-variant-numeric:tabular-nums}
+.updateLog li{padding:12px 0;border-bottom:1px solid var(--arr-line);white-space:pre-wrap}

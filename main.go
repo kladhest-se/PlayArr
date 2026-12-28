@@ -429,6 +429,9 @@ func open(config, media string) *App {
 		}
 	}
 	a := &App{db: db, root: root, config: config, channels: []Channel{}}
+	if _, err := developmentGuard(db, buildRef); err != nil {
+		log.Fatal(err)
+	}
 	if err := a.loadLibrary(); err != nil {
 		log.Fatal(err)
 	}

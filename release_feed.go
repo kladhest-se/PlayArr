@@ -15,6 +15,8 @@ import (
 const upstream = "kladhest-se/PlayArr"
 
 type channelInfo struct {
+	DevelopmentOnly             bool
+	Steps                       []string
 	Installed, Platform, Bundle string
 	CanInstall, Ready, Overlay  bool
 	History                     []timelineItem
@@ -47,6 +49,9 @@ func githubRead(client *http.Client, ctx context.Context, path string, v any) er
 	return json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(v)
 }
 func (a *App) releaseFeed(ctx context.Context, action, target string) (channelInfo, error) {
+	if action == "updateProgress" {
+		return channelInfo{Steps: updateSnapshot()}, nil
+	}
 	if action == "installBuild" {
 		return a.applyBuild(ctx, target)
 	}
@@ -57,11 +62,16 @@ func (a *App) releaseFeed(ctx context.Context, action, target string) (channelIn
 }
 func (a *App) readSource(ctx context.Context, client *http.Client, action, target string) (channelInfo, error) {
 	x := channelInfo{Target: "stable", Options: map[string]string{}, Tools: map[string]string{}}
+	locked, err := developmentGuard(a.db, buildRef)
+	if err != nil {
+		return x, err
+	}
+	x.DevelopmentOnly = locked
 	x.Platform = deployment()
 	x.CanInstall = updateAllowed && !a.connections().Open
 	x.Installed = buildRef
 	x.Overlay = buildRef != ""
-	x.Bundle = "0.1-0055"
+	x.Bundle = "0.1-0056"
 	if updateHome != "" {
 		x.Bundle = filepath.Base(updateHome)
 	}
@@ -75,6 +85,9 @@ func (a *App) readSource(ctx context.Context, client *http.Client, action, targe
 		if target == "branch:master" {
 			target = "branch:main"
 		}
+		if locked && target != "branch:main" {
+			return x, developmentOnly
+		}
 		kind, name, _ := strings.Cut(target, ":")
 		if target != "stable" && ((kind != "branch" && kind != "release") || name == "" || len(target) > 260 || strings.ContainsAny(name, "?#\\ \r\n") || strings.Contains(name, "..")) {
 			return x, fmt.Errorf("Invalid update source")
@@ -85,6 +98,9 @@ func (a *App) readSource(ctx context.Context, client *http.Client, action, targe
 	}
 	if e := a.db.QueryRow("SELECT target FROM update_source WHERE id=1").Scan(&x.Target); e != nil && e != sql.ErrNoRows {
 		return x, e
+	}
+	if locked {
+		x.Target = "branch:main"
 	}
 	if x.Target == "branch:master" {
 		if _, err := a.db.Exec("UPDATE update_source SET target='branch:main' WHERE id=1 AND target='branch:master'"); err != nil {

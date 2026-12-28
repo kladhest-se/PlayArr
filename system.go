@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0055"
+const release = "0.1-0056"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -783,7 +783,7 @@ func (a *App) system(w http.ResponseWriter, r *http.Request) {
 		var sqlite string
 		a.db.QueryRow("SELECT sqlite_version()").Scan(&sqlite)
 		out = map[string]any{"Runtime": runtime.Version(), "Database": "SQLite " + sqlite, "Config": a.config, "Disks": disks, "Issues": issues, "Tools": tools, "Platform": runtime.GOOS + "/" + runtime.GOARCH, "Uptime": time.Since(a.sys.Started).Round(time.Second).String(), "DSM": os.Getenv("PLAYARR_DSM") == "1", "Port": port}
-	case "updateSource", "saveSource", "checkUpdates", "installBuild":
+	case "updateProgress", "updateSource", "saveSource", "checkUpdates", "installBuild":
 		result, e := a.releaseFeed(r.Context(), q.Action, q.ID)
 		if e != nil {
 			fail(e.Error())
