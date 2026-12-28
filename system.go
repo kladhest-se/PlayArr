@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0067"
+const release = "0.1-0068"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -41,7 +41,7 @@ type SourceRule struct {
 	Tags                                             string
 }
 type Preferences struct {
-	CompatibilityDefaults                                   bool
+	CompatibilityDefaults, ResolutionDefaults               bool
 	SeriesDirectory, MovieDirectory, CreatorDirectory       string
 	SaveArt, CleanSeasons                                   bool
 	DailyTemplate, DocumentaryTemplate                      string
@@ -87,14 +87,13 @@ type System struct {
 }
 
 func defaults() Preferences {
-	p := Preferences{CompatibilityDefaults: true, ExpiryDays: 7, Labels: map[string]string{"480p": "480p", "720p": "720p", "1080p": "1080p", "2160p": "2160p"}, Provider: map[string]string{}, Name: "PlayArr", Zone: "Europe/Stockholm", CreatorTemplate: "{date} - {title}", Template: tvFormat, Default: "Best available", Level: "Info", LogDays: 14, Keep: 28, Reserve: 1, Seasons: false, Minutes: map[string]int{"YouTube": 30, "SVT Play": 60, "TV4 Play": 60, "Metadata": 1440, "Scan": 720, "Health": 15, "Backup": 10080, "Expiry": 720, "Updates": 1440, "Upgrades": 1440}}
+	p := Preferences{CompatibilityDefaults: true, ResolutionDefaults: true, ExpiryDays: 7, Labels: map[string]string{"480p": "480p", "720p": "720p", "1080p": "1080p", "2160p": "2160p"}, Provider: map[string]string{}, Name: "PlayArr", Zone: "Europe/Stockholm", CreatorTemplate: "{date} - {title}", Template: tvFormat, Default: "Best available", Level: "Info", LogDays: 14, Keep: 28, Reserve: 1, Seasons: false, Minutes: map[string]int{"YouTube": 30, "SVT Play": 60, "TV4 Play": 60, "Metadata": 1440, "Scan": 720, "Health": 15, "Backup": 10080, "Expiry": 720, "Updates": 1440, "Upgrades": 1440}}
 	for _, src := range publicSources {
 		p.Minutes[src.name] = 60
 	}
 	for _, x := range []Profile{{Name: p.Default}, {Name: "Up to 720p", Max: 720}, {Name: "Up to 1080p", Max: 1080}, {Name: "Up to 2160p", Max: 2160}, {Name: "Audio only", Container: "audio"}} {
 		if x.Container == "" {
 			x.Container = "mp4"
-			x.Codec = "h264"
 		}
 		p.Profiles = append(p.Profiles, x)
 	}
@@ -895,22 +894,22 @@ const loginPage = `<!doctype html><html lang="en"><meta charset="utf-8"><meta na
 
 // Only migrate unchanged factory profiles. A saved custom choice wins on subsequent starts.
 func (p *Preferences) upgradeVideoDefaults() {
-	if p.CompatibilityDefaults {
+	if p.ResolutionDefaults {
 		return
 	}
-	for i, profile := range p.Profiles {
-		for _, preset := range defaults().Profiles {
-			if preset.Container == "audio" {
-				continue
-			}
-			old := preset
-			old.Container = "mkv"
-			old.Codec = ""
-			if profile == old {
+	for _, preset := range defaults().Profiles {
+		if preset.Container == "audio" {
+			continue
+		}
+		legacy, avc := preset, preset
+		legacy.Container = "mkv"
+		avc.Codec = "h264"
+		for i, profile := range p.Profiles {
+			if profile == avc || (!p.CompatibilityDefaults && profile == legacy) {
 				p.Profiles[i] = preset
-				break
 			}
 		}
 	}
+	p.ResolutionDefaults = true
 	p.CompatibilityDefaults = true
 }

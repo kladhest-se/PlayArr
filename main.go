@@ -726,13 +726,6 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 	p := a.prefs()
 	profile := p.downloadProfile(item.Profile)
 	originalProfile := profile
-	a.arr.Lock()
-	autoConvert := a.arr.Config.Auto && a.arr.Config.Pair != ""
-	a.arr.Unlock()
-	if autoConvert && profile.Codec == "h264" && (profile.Max == 0 || profile.Max > 1080) && p.profile(item.Profile) == defaults().profile(profile.Name) {
-		profile.Codec = ""
-		profile.HDR = "SDR"
-	}
 	if disk(base).Free < uint64(p.Reserve)<<30 || disk(temp).Free < uint64(p.Reserve)<<30 {
 		return errors.New("Low free space")
 	}

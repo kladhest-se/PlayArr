@@ -75,6 +75,10 @@ func (p Profile) args() []string {
 			args = append(args, "--write-auto-subs")
 		}
 	}
+	// Source resolution takes priority over provider-specific format preferences.
+	if p.Container != "audio" && p.Codec == "" {
+		args = append(args, "--format-sort-force")
+	}
 	return append(args, "-S", strings.Join(sort, ","))
 }
 func seriesFolder(title string, d *ShowDetails) string {

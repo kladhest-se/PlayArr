@@ -76,6 +76,10 @@ In Settings → Remote Transcoding, enter the HTTPS address and client API key. 
 
 YouTube transfers run one at a time and wait two minutes after each download attempt. Set the delay to 0–3600 seconds in Settings → Services → YouTube. Zero disables pacing. The timer is local to this process and resets on restart.
 
+## Source quality
+
+Best available and the built-in resolution limits select the highest available resolution within the profile, independently of automatic conversion. Unchanged factory H.264 profiles migrate on upgrade. To prioritize AVC even at lower resolution, set Preferred video codec to h264 under Settings → Quality.
+
 ## Conversion profiles
 
 Update BrokkrMedia to support /v2/job first. Open Settings → Remote Transcoding → Conversion profiles. Each app keeps its own rules across workers. Apple ecosystem defaults to MP4 with HEVC (hvc1) and AAC-LC. Universal compatibility targets H.264. Storage efficient uses HEVC and rejects larger results. Custom lets you change quality, AAC bitrate, stream copying and larger-file acceptance.
