@@ -1284,8 +1284,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/transcoder" {
 		var c arrCommand
-		if openWeb || r.Method != "POST" || r.Header.Get("X-PlayArr") != "1" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&c) != nil {
-			http.Error(w, "Enable sign-in to manage conversions", 403)
+		if r.Method != "POST" || r.Header.Get("X-PlayArr") != "1" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&c) != nil {
+			http.Error(w, "Invalid transcoder request", 403)
 			return
 		}
 		a.arrAction(w, r, c)

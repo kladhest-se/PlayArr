@@ -101,6 +101,17 @@ func TestArrTLS(t *testing.T) {
 	if out.Code != 200 || strings.Contains(out.Body.String(), strings.Split(code, ".")[2]) {
 		t.Fatal("credential storage")
 	}
+	many := &App{}
+	many.arr.dir = t.TempDir()
+	many.arr.Config = arrConfig{Address: "https://first", Pair: "existing"}
+	for _, host := range []string{"two", "three", "four", "five", "six", "seven", "eight"} {
+		many.arr.Pool = append(many.arr.Pool, arrConfig{Address: "https://" + host, Pair: "existing"})
+	}
+	ninth := httptest.NewRecorder()
+	many.arrAction(ninth, httptest.NewRequest("POST", "/", nil), arrCommand{Op: "addWorker", Config: cfg})
+	if ninth.Code != 200 || len(many.arr.Pool) != 8 || many.arr.worker(cfg.Address) == nil {
+		t.Fatal("ninth server", ninth.Code, ninth.Body.String())
+	}
 	f := filepath.Join(base, "sample.mkv")
 	if e = exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=320x240", "-t", "1", "-c:v", "mpeg4", f).Run(); e != nil {
 		t.Fatal(e)
@@ -270,5 +281,20 @@ func TestBrowserRegistration(t *testing.T) {
 	a.arrAction(out, httptest.NewRequest("POST", "/", nil), arrCommand{Op: "save", Certificate: "wrong", Digest: "invalid", Config: arrConfig{Address: "https://worker:8790"}})
 	if out.Code != 400 || a.arr.Config.Pair != "" {
 		t.Fatal("unverified client")
+	}
+}
+
+func TestOpenTranscoderSettings(t *testing.T) {
+	out := httptest.NewRecorder()
+	a := open(t.TempDir(), t.TempDir())
+	defer a.root.Close()
+	defer a.db.Close()
+	a.loginDisabled = true
+	a.startArr(t.TempDir())
+	r := httptest.NewRequest("POST", "/api/transcoder", strings.NewReader(`{"Op":"status"}`))
+	r.Header.Set("X-PlayArr", "1")
+	a.ServeHTTP(out, r)
+	if out.Code != 200 || !strings.Contains(out.Body.String(), `"Linked":false`) {
+		t.Fatal(out.Code, out.Body.String())
 	}
 }

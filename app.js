@@ -1644,7 +1644,7 @@ const settingCards=[
  ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
- ['Transcoding','Transcoding','Remote transcoder connections and priorities','M3 4h18v6H3z M3 14h18v6H3z M6 7h3 M6 17h3'],
+ ['Transcoding','Remote Transcoding','Remote transcoder connections and priorities','M3 4h18v6H3z M3 14h18v6H3z M6 7h3 M6 17h3'],
  ['links','Connections','Notifications and media servers','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
  ['Metadata','Metadata','Episode guides, artwork and show details','M9 9h12v12H9zM6 15H3V3h12v3'],
  ['Tags','Tags','Labels assigned to library items','M3 3h9l9 9-9 9-9-9zM8 7v2'],
@@ -2305,7 +2305,7 @@ document.onclick=async ev=>{
  if(configPages.includes(act)||systemPages.includes(act)){dashboard(act);return}
  if(mediaPages.includes(act)){channel='';view=act;$('search').value='';render();main.scrollTop=0;return}
  if(act==='Import'){importPage(b.dataset.kind).catch(error);return}
- if(act==='Transcoding'){arrUI.conversions(settingHost(act,act),false);return}
+ if(act==='Transcoding'){arrUI.conversions(settingHost(act,'Remote Transcoding'),false);return}
  if(act==='access'||act==='links'){preferences(act).catch(error);return}
  if(act==='settings'){setup();return}
  if(act==='close'){modal.oncancel=null;modal.close();return}
