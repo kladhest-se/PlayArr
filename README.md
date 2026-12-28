@@ -13,6 +13,37 @@ Video conversion is optional. To pair [BrokkrMedia](https://github.com/kladhest-
 
 [Synology and setup](GUIDE.md) · [API](API.md) · [Plex setup](TUBEMETA.md) · [Changelog](CHANGELOG.md) · [GPLv3](licence.md)
 
+## Build the Synology SPK
+
+The standard package targets `broadwellnk` on DSM 7.4.1-90080 or newer. Install SynoCommunity **FFmpeg 8** (`ffmpeg8`) on the NAS. The standard service account is `sc-playarr`. For an older installation using `PlayArr`, read [DSM account selection](GUIDE.md#dsm-account-selection) before upgrading.
+
+Use macOS or Linux with Git, Go 1.27.5, Python 3, curl, shasum, unzip, tar with xz support and Docker capable of running Linux AMD64 containers. Run the following in a fresh checkout. Skip the first two commands if already at the repository root.
+
+```sh
+git clone https://github.com/kladhest-se/PlayArr.git
+cd PlayArr
+set -e
+mkdir -p dist/native
+(cd dist/native && sh ../../synology/fetch-tools.sh)
+sh synology/build-svt.sh dist/native/bin
+```
+
+The fetch script verifies yt-dlp, Deno and a standalone FFmpeg build. The SPK uses DSM’s FFmpeg package. Docker builds the Linux svtplay-dl executable. For subsequent builds you can reuse trusted Linux AMD64 executables named `yt-dlp`, `deno` and `svtplay-dl` in `dist/native/bin/` and start here.
+
+```sh
+set -e
+go test ./...
+for script in synology/scripts/*; do sh -n "$script"; done
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w" -o dist/native/bin/playarr .
+build=$(sed -n 's/^version=".*-\([0-9]*\)"$/\1/p' synology/INFO)
+test -n "$build"
+spk="PlayArr-0.1-$build-broadwellnk.spk"
+python3 synology/build.py dist/native/bin "dist/$spk"
+(cd dist && shasum -a 256 "$spk" > "$spk.sha256" && shasum -a 256 -c "$spk.sha256")
+```
+
+Find the unsigned SPK and checksum in `dist/`. Back up your configuration and database, then select the SPK in **DSM → Package Center → Manual Install**. For an upgrade, check that the version in `synology/INFO` is newer than the installed version. Renaming the file alone does not change the package version.
+
 ## Connections
 
 In **Settings → Connections**, choose **Plex → Configure → Sign in with Plex**. Approve access, select your server and libraries, then save.
