@@ -1211,12 +1211,11 @@ async function dashboard(key){
  }
  $('saveKey').onclick=async()=>{try{await saveSecret(host);await dashboard(key)}catch(e){error(e)}}
  const choices=[]
- $('addService').onclick=()=>settingsPicker('Add service',choices)
  for(const k of serviceNames){
  const rule=p.Sources?.[k]||{},enabled=!p.Disabled?.[k]
  const card=document.createElement('button');card.className='tile';card.dataset.source=k
  const added=p.AddedServices?.[k]??(enabled||!!p.Sources?.[k]||(k==='TV4 Play'&&credentials.TV4Token))
- choices.push([k,()=>card.click(),!!added])
+ if(!added)choices.push([k,()=>card.click()])
  if(added)$('addService').before(card)
  card.innerHTML='<b>'+k+'</b><p>'+(enabled?'● Enabled':'○ Disabled')+' · '+(rule.Parallel||1)+' parallel · Priority '+(rule.Priority||25)+'</p>'+[k==='Vimeo'?'Experimental · Public links':linkOnly(k)?'Public links':!rule.NoSearch&&'Interactive search',!rule.NoAuto&&'Automatic',p.Minutes[k]&&p.Minutes[k]+' min',!rule.NoUpgrades&&'Upgrade checks',p.Provider?.[k]||'Default profile'].filter(Boolean).map(x=>'<span class="eventTag">'+esc(x)+'</span>').join('')
  card.onclick=()=>{
@@ -1251,6 +1250,8 @@ async function dashboard(key){
  }
  }
  }
+ $('addService').hidden=!choices.length
+ $('addService').onclick=()=>settingsPicker('Add service',choices)
  action('Refresh status',()=>dashboard(key),host)
  if(health.Token)action('Check TV4 playback',async()=>{await sys('access');await dashboard(key)},host)
  host.insertAdjacentHTML('beforeend',group('Recent catalogue matches',(health.Matches||[]).map(x=>line(x.Folder,'<a target="_blank" rel="noopener" href="'+esc(x.URL)+'">'+esc(x.Service)+' ↗</a>')).join('')||'Run Scan in System → Tasks to check folders.'))
@@ -2485,6 +2486,16 @@ function connectionPage(host,data){
  const types=['Plex','Jellyfin','Emby','Discord','Slack','Webhook','Ntfy','Gotify','Telegram']
  if(!data.Token)data={...data,Plex:''}
  const available=types.filter(k=>!data[k])
+ for(const id of data.Webhooks||[]){
+  if(!/^Webhook-[a-zA-Z0-9]+$/.test(id))continue
+  types.push(id)
+  labels[id]=labels.Webhook+' · '+id.slice(-6)
+  data[id]=true
+ }
+ if(data.Webhook){
+  labels['Webhook-new']=labels.Webhook
+  available.push('Webhook-new')
+ }
  host.className='connections'
  function card(k){
   const r=data.Rules?.[k]||{}
@@ -2499,7 +2510,7 @@ function connectionPage(host,data){
  connectionPicker(host,available.map(k=>[labels[k],()=>edit(k)]))
  function edit(k){
   const server=['Emby','Jellyfin'].includes(k),tv=k==='TV4Token',plex=k==='Plex',existing=!!data[k],rule=data.Rules?.[k]||{}
-  const secret=plex?'Token':k
+  const secret=plex?'Token':k.startsWith('Webhook-')?'Webhook':k
   const check=(id,title,off)=>`<label><input id="${id}" type="checkbox" ${off?'':'checked'}> ${title}</label>`
   modal.innerHTML=`<h2>${existing?'Edit':'Add'} ${labels[k]}</h2><form id="linkEditor"><div class="drawerBody">
    ${tv?'':`<label>Name<input id="linkName" maxlength="80" placeholder="${labels[k]}" value="${esc(rule.Name||'')}"></label>${check('linkEnabled','Enabled',rule.Disabled)}`}
@@ -2510,7 +2521,7 @@ function connectionPage(host,data){
    server?`<label>Server URL<input type="url" id="mediaURL" placeholder="http://server:8096" ${existing?'':'required'}></label>
    <label>API key<input id="mediaSecret" type="password" autocomplete="off" ${existing?'':'required'}></label>
    <small>${existing?'Leave both fields blank to keep the current connection. Enter both to replace it.':'Include any server path prefix. Enter the key separately.'}</small>`:
-   `<label>${tv?'Playback token':k==='Ntfy'?'Topic URL':k==='Gotify'?'Message endpoint with ?token=…':k==='Telegram'?'Bot sendMessage URL with ?chat_id=…':'Webhook URL'}<input type="password" autocomplete="off" id="linkSecret" ${data[secret]?'placeholder="Saved · leave blank to keep"':'required'}></label>`}
+   `<label>${tv?'Playback token':k==='Ntfy'?'Topic URL':k==='Gotify'?'Message endpoint with ?token=…':k==='Telegram'?'Bot sendMessage URL with ?chat_id=…':'Webhook URL'}<input type="password" autocomplete="off" id="linkSecret" ${(plex?data[secret]:existing)?'placeholder="Saved · leave blank to keep"':'required'}></label>`}
    ${tv?'':plex?`<h3>Notification triggers</h3>
    <p class="muted">Select when Plex should scan the affected folder. Series events also apply to movies and creators.</p>
    <div class="plexEvents">${Object.entries(triggers).map(([id,name])=>check('trigger'+id,'On '+name,!chosen(rule).includes(id))).join('')}</div>

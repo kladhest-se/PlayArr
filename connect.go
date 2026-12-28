@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -26,6 +27,7 @@ type ConnectionRule struct {
 	Disabled, SkipDownload, SkipFailed bool
 }
 type Connections struct {
+	Webhooks                                                                                                   map[string]string
 	PlexID                                                                                                     string
 	Rules                                                                                                      map[string]ConnectionRule
 	FullAccess                                                                                                 bool
@@ -62,8 +64,17 @@ func (a *App) loadConnections() error {
 }
 func (a *App) connections() Connections { a.Lock(); defer a.Unlock(); return a.links }
 
+func (c Connections) destinations() map[string]string {
+	out := map[string]string{"Plex": c.Plex, "Discord": c.Discord, "Slack": c.Slack, "Webhook": c.Webhook, "Ntfy": c.Ntfy, "Gotify": c.Gotify, "Telegram": c.Telegram, "Jellyfin": c.Jellyfin, "Emby": c.Emby}
+	for id, url := range c.Webhooks {
+		if strings.HasPrefix(id, "Webhook-") {
+			out[id] = url
+		}
+	}
+	return out
+}
 func (c Connections) validate() error {
-	for name, raw := range map[string]string{"Plex": c.Plex, "Discord": c.Discord, "Slack": c.Slack, "Webhook": c.Webhook, "Ntfy": c.Ntfy, "Gotify": c.Gotify, "Telegram": c.Telegram, "Jellyfin": c.Jellyfin, "Emby": c.Emby} {
+	for name, raw := range c.destinations() {
 		if raw == "" {
 			continue
 		}
@@ -97,7 +108,7 @@ func (c Connections) validate() error {
 	return nil
 }
 func (c Connections) deliver(agent string, event Event) error {
-	dest := map[string]string{"Plex": c.Plex, "Discord": c.Discord, "Slack": c.Slack, "Webhook": c.Webhook, "Ntfy": c.Ntfy, "Gotify": c.Gotify, "Telegram": c.Telegram, "Jellyfin": c.Jellyfin, "Emby": c.Emby}[agent]
+	dest := c.destinations()[agent]
 	if dest == "" {
 		return errors.New("configure and save this connection first")
 	}
@@ -179,7 +190,7 @@ func (c Connections) deliver(agent string, event Event) error {
 	return nil
 }
 func (c Connections) notify(event Event) {
-	for name, dest := range map[string]string{"Plex": c.Plex, "Discord": c.Discord, "Slack": c.Slack, "Webhook": c.Webhook, "Ntfy": c.Ntfy, "Gotify": c.Gotify, "Telegram": c.Telegram, "Jellyfin": c.Jellyfin, "Emby": c.Emby} {
+	for name, dest := range c.destinations() {
 		rule := c.Rules[name]
 		if rule.Disabled || (event.EventType == "Download" && rule.SkipDownload) || (event.EventType == "Failed" && rule.SkipFailed) {
 			continue
@@ -243,6 +254,40 @@ func (a *App) manage(w http.ResponseWriter, r *http.Request) {
 			c.Open = p.Open
 			c.FullAccess = p.Open
 		case "save", "test":
+			if strings.HasPrefix(p.Agent, "Webhook-") {
+				id := p.Agent
+				if id == "Webhook-new" && p.Webhook != nil && strings.TrimSpace(*p.Webhook) != "" {
+					id = "Webhook-" + rand.Text()
+					p.Agent = id
+				} else if c.Webhooks[id] == "" {
+					a.Unlock()
+					http.Error(w, "Choose an existing webhook or enter a URL", 400)
+					return
+				}
+				c.Webhooks = maps.Clone(c.Webhooks)
+				if c.Webhooks == nil {
+					c.Webhooks = map[string]string{}
+				}
+				if p.Webhook != nil {
+					dest := strings.TrimSpace(*p.Webhook)
+					if dest == "" {
+						delete(c.Webhooks, id)
+					} else {
+						c.Webhooks[id] = dest
+					}
+					p.Webhook = nil
+				}
+				c.Rules = maps.Clone(c.Rules)
+				if c.Rules == nil {
+					c.Rules = map[string]ConnectionRule{}
+				}
+				if c.Webhooks[id] == "" {
+					delete(c.Rules, id)
+				} else if p.Rule != nil {
+					c.Rules[id] = *p.Rule
+				}
+				p.Rule = nil
+			}
 			if p.Rule != nil {
 				switch p.Agent {
 				case "Plex", "Discord", "Slack", "Webhook", "Ntfy", "Gotify", "Telegram", "Jellyfin", "Emby":
@@ -306,7 +351,7 @@ func (a *App) manage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := a.connections()
-	json.NewEncoder(w).Encode(map[string]any{"Rules": c.Rules, "Open": c.Open, "FullAccess": c.Open && c.FullAccess, "Key": c.Key, "Plex": c.Plex, "Section": c.Section, "Token": c.Token != "", "OMDb": c.OMDb != "", "TV4Token": c.TV4Token != "", "Discord": c.Discord != "", "Slack": c.Slack != "", "Webhook": c.Webhook != "", "Ntfy": c.Ntfy != "", "Gotify": c.Gotify != "", "Telegram": c.Telegram != "", "Jellyfin": c.Jellyfin != "", "Emby": c.Emby != ""})
+	json.NewEncoder(w).Encode(map[string]any{"Webhooks": slices.Sorted(maps.Keys(c.Webhooks)), "Rules": c.Rules, "Open": c.Open, "FullAccess": c.Open && c.FullAccess, "Key": c.Key, "Plex": c.Plex, "Section": c.Section, "Token": c.Token != "", "OMDb": c.OMDb != "", "TV4Token": c.TV4Token != "", "Discord": c.Discord != "", "Slack": c.Slack != "", "Webhook": c.Webhook != "", "Ntfy": c.Ntfy != "", "Gotify": c.Gotify != "", "Telegram": c.Telegram != "", "Jellyfin": c.Jellyfin != "", "Emby": c.Emby != ""})
 }
 func (a *App) automation(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")

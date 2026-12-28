@@ -163,3 +163,36 @@ func TestJellyfinLibraryUpdate(t *testing.T) {
 		t.Fatal("unexpected server requests")
 	}
 }
+
+func TestExtraWebhook(t *testing.T) {
+	a := open(t.TempDir(), t.TempDir())
+	defer a.db.Close()
+	defer a.root.Close()
+	if e := a.loadConnections(); e != nil {
+		t.Fatal(e)
+	}
+	save := func(agent, url string) {
+		body, _ := json.Marshal(map[string]any{"Agent": agent, "Action": "save", "Webhook": url, "Rule": ConnectionRule{Name: "Events"}})
+		req := httptest.NewRequest("POST", "/api/connect", strings.NewReader(string(body)))
+		req.Header.Set("X-PlayArr", "1")
+		w := httptest.NewRecorder()
+		a.manage(w, req)
+		if w.Code != 200 || strings.Contains(w.Body.String(), "private") {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	save("Webhook", "https://example.com/private")
+	save("Webhook-new", "https://example.org/private")
+	if e := a.loadConnections(); e != nil {
+		t.Fatal(e)
+	}
+	if len(a.links.Webhooks) != 1 {
+		t.Fatal("missing second hook")
+	}
+	for id := range a.links.Webhooks {
+		save(id, "")
+	}
+	if len(a.links.Webhooks) != 0 || a.links.Webhook != "https://example.com/private" {
+		t.Fatal("wrong hook removed")
+	}
+}
