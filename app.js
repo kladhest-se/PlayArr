@@ -1333,7 +1333,6 @@ async function dashboard(key){
  }
  else if(key==='Tags'){submit.remove();host.innerHTML=group('Library tags',channels.filter(c=>c.Tags).map(c=>line(c.Title,esc(c.Tags))).join('')||'Edit a library item to assign tags.')}
  else{submit.remove();host.innerHTML=group('Metadata sources',line('Provider','Titles, descriptions and availability')+line('Movies','IMDb title suggestions and artwork. Add an OMDb key in Services for ratings and credits.')+line('TVmaze','TVDB folder identification, air dates, cast, directors, season posters, IMDb and TheTVDB references')+line('Refresh','Use System → Tasks to change the schedule.'))}
- if(key==='Metadata')tubeMetaPanel(host,'YouTube creators and playlists')
  if(submit.isConnected&&key!=='Profiles')desk.defaultsFor(host,{...state.Defaults,FolderMode:'775'})
  }
  }catch(e){host.textContent=e.message}
@@ -2541,6 +2540,8 @@ function connectionPage(host,data){
    const remove=action==='remove'
    if(remove&&!await ask('Remove '+labels[k]+' and its saved credentials?'))return
    if(!remove&&(!form.reportValidity()||form.querySelector('select[name]:disabled')))return
+   const requests=action==='save'&&plex?await confirmPlayback(form):[]
+   if(!requests)return
    const payload={Action:remove?'save':action,Agent:k}
    if(!tv){
     payload.Rule=remove?{}:{Name:$('linkName').value.trim(),Disabled:!$('linkEnabled').checked,SkipDownload:!plex&&!$('onDownload').checked,SkipFailed:server||!plex&&!$('onFailure').checked}
@@ -2567,8 +2568,10 @@ function connectionPage(host,data){
    try{
     const start=performance.now(),next=await api('connect',payload)
     if(action==='test'){desk.checked(k,true);result.textContent='Test succeeded · '+Math.round(performance.now()-start)+' ms';if(host.isConnected)connectionPage(host,data);return}
+    const warning=await applyPlayback(requests,false)
     if(form.isConnected)modal.close()
     if(host.isConnected)connectionPage(host,next)
+    if(warning)error(new Error(warning))
    }catch(e){if(action==='test'){desk.checked(k,false);if(host.isConnected)connectionPage(host,data)}result.textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}
   }
   form.onsubmit=e=>{e.preventDefault();send('save')}

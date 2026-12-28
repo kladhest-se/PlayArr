@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"playarr/internal/tubemeta"
 
 	"database/sql"
 	_ "embed"
@@ -112,7 +111,6 @@ type App struct {
 	arr            arrQueue
 	playbackCache  videoCache
 	adds           addQueue
-	tube           tubemeta.Embedded
 	syncWorker     playbackWorker
 	libraryVersion string
 	saveErr        error
@@ -1257,20 +1255,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, "/plex/tv/") {
-		a.tube.Provider(w, r, a.config, func() ([]byte, error) {
-			a.Lock()
-			defer a.Unlock()
-			var rows []Channel
-			for _, c := range a.channels {
-				if c.Kind == "Creators" || c.Kind == "" {
-					rows = append(rows, c)
-				}
-			}
-			return json.Marshal(rows)
-		})
-		return
-	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/") {
 		a.automation(w, r)
 		return
@@ -1296,10 +1280,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.arrAction(w, r, c)
-		return
-	}
-	if r.URL.Path == "/api/tubemeta" {
-		a.tube.Settings(w, r, a.config)
 		return
 	}
 	if r.URL.Path == "/api/play" && (r.Method == "GET" || r.Method == "HEAD") {

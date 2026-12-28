@@ -11,7 +11,7 @@ PlayArr is a self-hosted library for TV shows, movies and online videos. Follow 
 
 Video conversion is optional. To pair [BrokkrMedia](https://github.com/kladhest-se/BrokkrMedia), open **Settings → Connections**.
 
-[Synology and setup](GUIDE.md) · [API](API.md) · [Plex setup](TUBEMETA.md) · [Changelog](CHANGELOG.md) · [GPLv3](licence.md)
+[Synology and setup](GUIDE.md) · [API](API.md) · [Changelog](CHANGELOG.md) · [GPLv3](licence.md)
 
 ## Build the Synology SPK
 
@@ -48,7 +48,7 @@ Find the unsigned SPK and checksum in `dist/`. Back up your configuration and da
 
 ## Connections
 
-In **Settings → Connections**, choose **Add connection → Plex → Sign in with Plex**. Approve access, select your server and libraries, then save.
+In **Settings → Connections**, choose **Add connection → Plex → Sign in with Plex**. Approve access and select a server. Under Playback sync, optionally choose a library for each folder and a sync interval. Save and confirm to share playback history in both directions. Leave sync off for library refreshes only.
 
 For optional conversions, open the app over HTTPS and choose **BrokkrMedia → Configure**. Enter the worker HTTPS address, select **Connect with BrokkrMedia**, and approve the displayed app address in the dashboard. Return to the app and select **Test and save**.
 
@@ -68,6 +68,6 @@ In Media Management, enable Set permissions to set octal folder and file modes. 
 
 ### Playback sync and worker storage
 
-Open Settings → Connections and select the saved Plex or Jellyfin connection. Plex loads the available libraries from the saved server. Use Refresh libraries to retry. Library scans require permission on the server. Under Playback sync, use Find libraries, select a library and compare files before enabling sync. The optional private metadata provider is under Settings → Metadata.
+Open Settings → Connections and select the saved Plex or Jellyfin connection. Plex loads the available libraries from the saved server. Use Refresh libraries to retry. Library scans require permission on the server. Under Playback sync, use Find libraries, select a library and compare files before enabling sync.
 
 Choose Add connection → BrokkrMedia. Set Media root to the parent of the mapped library folders. For a file under `/media/tv`, use `/media` and map `tv` on the worker. Leave Shared base directory empty for HTTPS delivery. For shared delivery enter the client path to the worker’s `BaseDir`. The app uses `finished/playarr` within it. Test and save verifies that both devices see the same output directory. Previously configured output folders remain usable.
