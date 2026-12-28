@@ -1,13 +1,2 @@
 #!/bin/sh
-set -eu
-fail(){
- echo "$1" >&2
- if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then printf '%s\n' "$1" > "$SYNOPKG_TEMP_LOGFILE"; fi
- exit 1
-}
-if [ -n "${wizard_user:-}${wizard_pass:-}${wizard_confirm:-}" ]; then
- case "${wizard_user:-}" in ''|*[!A-Za-z0-9_.-]*) fail "Enter a valid PlayArr username.";; esac
- pw=${wizard_pass:-}
- [ "${#pw}" -ge 1 ] && [ "${#pw}" -le 256 ] || fail "Use a password of 1 to 256 characters."
- [ "$pw" = "${wizard_confirm:-}" ] || fail "The PlayArr passwords do not match."
-fi
+exit 0

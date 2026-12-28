@@ -15,6 +15,8 @@ Video conversion is optional. To pair [BrokkrMedia](https://github.com/kladhest-
 
 ## Build the Synology SPK
 
+Fresh DSM installs offer a username (default `admin`), password and confirmation. Leaving both password fields blank gives anyone with network access full administrative access. Upgrades skip the account screen and keep your sign-in settings.
+
 The standard package targets `broadwellnk` on DSM 7.4.1-90080 or newer. Install SynoCommunity **FFmpeg 8** (`ffmpeg8`) on the NAS. The standard service account is `sc-playarr`. For an older installation using `PlayArr`, read [DSM account selection](GUIDE.md#dsm-account-selection) before upgrading.
 
 Use macOS or Linux with Git, Go 1.27.5, Python 3, curl, shasum, unzip, tar with xz support and Docker capable of running Linux AMD64 containers. Run the following in a fresh checkout. Skip the first two commands if already at the repository root.

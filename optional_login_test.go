@@ -68,8 +68,12 @@ func TestOptionalDSMLogin(t *testing.T) {
 	if err := install(dir); err != nil {
 		t.Fatal(err)
 	}
-	check(false)
+	check(true)
 	t.Setenv("SYNOPKG_PKG_STATUS", "INSTALL")
+	if err := install(dir); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
 	t.Setenv("wizard_pass", "")
 	t.Setenv("wizard_confirm", "")
 	if err := install(dir); err != nil {

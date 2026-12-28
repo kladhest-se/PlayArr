@@ -82,12 +82,12 @@ func install(dir string) error {
 			return err
 		}
 	}
+	// An upgrade must never replace access settings with wizard values.
+	if strings.EqualFold(os.Getenv("SYNOPKG_PKG_STATUS"), "UPGRADE") {
+		return nil
+	}
 	user, pw := os.Getenv("wizard_user"), os.Getenv("wizard_pass")
 	if pw == "" && os.Getenv("wizard_confirm") == "" {
-		// Some DSM installs omit the status. Never reset a retained login.
-		if strings.EqualFold(os.Getenv("SYNOPKG_PKG_STATUS"), "UPGRADE") {
-			return nil
-		}
 		// Retained package data may contain a current or legacy login.
 		for _, name := range []string{"account.json", "password", "library.db", "connections.json"} {
 			if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {
