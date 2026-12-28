@@ -9,7 +9,7 @@ PlayArr is a self-hosted library for TV shows, movies and online videos. Follow 
 3. Run `docker compose up -d --build` and open [PlayArr](http://127.0.0.1:8786).
 4. Sign in as `admin`, choose your folders and add a show or channel.
 
-Video conversion is optional. To pair [BrokkrMedia](https://github.com/kladhest-se/BrokkrMedia), open **Settings → Connections**.
+Video conversion is optional. To pair [BrokkrMedia](https://github.com/kladhest-se/BrokkrMedia), open **Settings → Transcoding**.
 
 [Synology and setup](GUIDE.md) · [API](API.md) · [Changelog](CHANGELOG.md) · [GPLv3](licence.md)
 
@@ -50,19 +50,19 @@ Find the unsigned SPK and checksum in `dist/`. Back up your configuration and da
 
 In **Settings → Connections**, choose **Add connection → Plex → Sign in with Plex**. Approve access and select a server. Under Playback sync, optionally choose a library for each folder and a sync interval. Save and confirm to share playback history in both directions. Leave sync off for library refreshes only.
 
-For optional conversions, open the app over HTTPS and choose **BrokkrMedia → Configure**. Enter the worker HTTPS address, select **Connect with BrokkrMedia**, and approve the displayed app address in the dashboard. Return to the app and select **Test and save**.
+For optional conversions, open the app over HTTPS and choose **Settings → Transcoding → Add remote transcoder connection**. Enter the worker HTTPS address, select **Connect with BrokkrMedia**, and approve the displayed app address in the dashboard. Return to the app and select **Test and save**.
 
 ### Multiple BrokkrMedia workers
 
-Pair the primary server under **BrokkrMedia connection**. To add another computer, pause conversions, enter its HTTPS address, connect or paste its own pairing code, verify its folder settings and select **Add as extra worker**. **Test and save** edits the primary connection. Use **Check capacity** to see available slots. Resume the queue after setup.
+Add up to eight servers. Give each a name, HTTPS address, pairing code and media root. Each server needs access to the same source files. Pause the conversion queue before editing an active pool. Select **Check capacity** to see running jobs, queued jobs and free slots.
 
-All workers in a pool need the capacity API and access to the same source files. Each can use a separate media root, certificate, credential and optional shared base directory. A single connection still works with older workers. With two to eight workers, the client can dispatch up to one concurrent request per configured worker in total. It prefers the server with the most free slots and waits locally when none is available. Active streams stay on their original server. Check a failed transfer before retrying.
+Set parallel jobs on each BrokkrMedia server. With one enabled server the app submits directly to its queue. With multiple servers, the app checks capacity and prioritizes available servers by priority (1 first, 100 last). Equal priorities favor more free slots, then fewer waiting jobs. If all are busy, a reachable server queues the request. The app retries waiting jobs on that server to keep their position. Running jobs stay on the original server. Disabling a server stops new submissions without cancelling running jobs.
 
 ### Services and media permissions
 
 Open Settings → Services to manage enabled providers. Choose Add service to restore a removed provider. Disabling a service keeps its card and pauses queued downloads. Removing it also hides the card and retains its preferences. Manage the playback token inside TV4 Play. To delete the saved token, clear it using Remove saved credential before removing the service.
 
-Settings → Connections lists saved integrations. Choose Add connection to pair BrokkrMedia or configure a media server or notification endpoint.
+Settings → Connections lists saved integrations. Choose Add connection to configure a media server or notification endpoint.
 
 In Media Management, enable Set permissions to set octal folder and file modes. For example, folder mode 775 gives files mode 664 when file mode is empty. Owner and group accept names or numeric IDs. Blank values preserve ownership. DSM can reject ownership changes by the package account. Check System → Logs for errors.
 
@@ -70,4 +70,4 @@ In Media Management, enable Set permissions to set octal folder and file modes. 
 
 Open Settings → Connections and select the saved Plex or Jellyfin connection. Plex loads the available libraries from the saved server. Use Refresh libraries to retry. Library scans require permission on the server. Under Playback sync, use Find libraries, select a library and compare files before enabling sync.
 
-Choose Add connection → BrokkrMedia. Set Media root to the parent of the mapped library folders. For a file under `/media/tv`, use `/media` and map `tv` on the worker. Leave Shared base directory empty for HTTPS delivery. For shared delivery enter the client path to the worker’s `BaseDir`. The app uses `finished/playarr` within it. Test and save verifies that both devices see the same output directory. Previously configured output folders remain usable.
+In Settings → Transcoding, add a remote transcoder connection. Set Media root to the parent of the mapped library folders. For a file under `/media/tv`, use `/media` and map `tv` on the worker. Leave Shared base directory empty for HTTPS delivery. For shared delivery enter the client path to the worker’s `BaseDir`. The app uses `finished/playarr` within it. Test and save verifies that both devices see the same output directory. Previously configured output folders remain usable.

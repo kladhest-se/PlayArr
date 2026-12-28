@@ -842,7 +842,7 @@ function navigation(pairs){
  const subIcons={Playlists:'M3 5h17M3 10h17M3 15h8M15 14l6 4-6 4z','TV Shows':'M2 5h20v13H2zM8 21h8',Movies:'M3 4h18v16H3zM3 10h18M7 4l3 6M14 4l3 6',Creators:'M8 5l11 7-11 7z'}
  const icons={Discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5Z',Home:'M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21',Library:'M3 4v16M8 4v16M13 4l7 16',Calendar:'M3 6h18v15H3zM3 10h18M8 3v5M16 3v5',Statistics:'M3 3v18h18M8 16v-5M13 16V5M18 16V9',Wanted:'M12 3L2 21h20zM12 10v4M12 17v.3',Queue:'M12 3v12M7 10l5 5 5-5M3 15v6h18v-6',History:'M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2',Settings:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5h4v4h-4zM7 15h4v4H7z',Status:'M4 4h16v13H4zM2 20h20',logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'}
  const link=(key,title=key,count=0,selected=view===key)=>button(key,(icons[key]?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>':'')+title+(count?' <b>'+count+'</b>':''),selected?'active':'')
- const settings=['Settings','settings','links','access'].includes(view)||configPages.includes(view)
+ const settings=['Settings','settings','links','Transcoding','access'].includes(view)||configPages.includes(view)
  const system=systemPages.includes(view),library=['Library','Add'].includes(view)
  $('nav').innerHTML='<button id="fold"></button><small>Media</small>'+link('Home')+link('Discover')+link('Library','Library',0,library&&category==='All')+
  (library?['TV Shows','Movies','Creators','Playlists'].map(k=>'<button class="sub '+(category===k?'active':'')+'" data-act="category" data-kind="'+k+'">'+'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="'+subIcons[k]+'"/></svg>'+(k==='Creators'?'Content Creators':k)+'</button>').join(''):'')+
@@ -1518,7 +1518,7 @@ function render(){
  const pages={Queue:v=>active(v),Completed:v=>v.Status==='Downloaded',Failed:v=>v.Status==='Failed'}
  updateJobTotals(pairs)
  navigation(pairs)
- if(['settings','links','access'].includes(view)||configPages.includes(view)||systemPages.includes(view))return
+ if(['settings','links','Transcoding','access'].includes(view)||configPages.includes(view)||systemPages.includes(view))return
  if(mediaPages.includes(view)){collection(pairs);return}
  if(view==='Import'||view==='Add'||view==='Discover')return
  if(view==='Settings'){if(!$('findSetting'))main.innerHTML=settingsPage();return}
@@ -1636,14 +1636,15 @@ const kindPicker='<label>Destination for Nordic videos<select id="kind"><option>
 const settingGroups=[
  ['Library',['Downloads','Providers','Metadata','Tags']],
  ['Downloads',['Profiles']],
- ['Application',['General','UI','links','access']]
+ ['Application',['General','UI','Transcoding','links','access']]
 ]
 const settingCards=[
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
  ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
- ['links','Connections','Notifications, media servers and video conversion','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
+ ['Transcoding','Transcoding','Remote transcoder connections and priorities','M3 4h18v6H3z M3 14h18v6H3z M6 7h3 M6 17h3'],
+ ['links','Connections','Notifications and media servers','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
  ['Metadata','Metadata','Episode guides, artwork and show details','M9 9h12v12H9zM6 15H3V3h12v3'],
  ['Tags','Tags','Labels assigned to library items','M3 3h9l9 9-9 9-9-9zM8 7v2'],
  ['General','General','Host, logging and automatic backups','M3 6h5m4 0h9M3 12h11m4 0h3M3 18h5m4 0h9M8 4h4v4H8zM14 10h4v4h-4zM8 16h4v4H8z'],
@@ -2303,6 +2304,7 @@ document.onclick=async ev=>{
  if(configPages.includes(act)||systemPages.includes(act)){dashboard(act);return}
  if(mediaPages.includes(act)){channel='';view=act;$('search').value='';render();main.scrollTop=0;return}
  if(act==='Import'){importPage(b.dataset.kind).catch(error);return}
+ if(act==='Transcoding'){arrUI.conversions(settingHost(act,act),false);return}
  if(act==='access'||act==='links'){preferences(act).catch(error);return}
  if(act==='settings'){setup();return}
  if(act==='close'){modal.oncancel=null;modal.close();return}
@@ -2505,7 +2507,6 @@ function connectionPage(host,data){
  }
  host.innerHTML='<h3>Connections</h3><div class="arrServers">'+types.filter(k=>data[k]).map(card).join('')+'<button type="button" class="arrAdd" data-add-link><strong>＋</strong>Add connection</button></div>'
  host.querySelectorAll('[data-provider]').forEach(b=>b.onclick=()=>edit(b.dataset.provider))
- arrUI.conversions(host,false)
  connectionPicker(host,available.map(k=>[labels[k],()=>edit(k)]))
  function edit(k){
   const server=['Emby','Jellyfin'].includes(k),tv=k==='TV4Token',plex=k==='Plex',existing=!!data[k],rule=data.Rules?.[k]||{}
