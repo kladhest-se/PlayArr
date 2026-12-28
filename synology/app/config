@@ -1,0 +1,16 @@
+{
+  ".url": {
+    "com.playarr.app": {
+      "title": "PlayArr",
+      "desc": "Manage YouTube subscriptions and downloads",
+      "icon": "images/playarr-{0}.png",
+      "type": "url",
+      "protocol": "https",
+      "port": "18473",
+      "url": "/playarr",
+      "allUsers": false,
+      "grantPrivilege": "admin",
+      "advanceGrantPrivilege": true
+    }
+  }
+}

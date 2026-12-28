@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Add to PlayArr</title>
+<style>
+body{background:#191e26;color:white;width:310px;font:14px system-ui;margin:18px}
+input,select,button{box-sizing:border-box;width:100%;margin:6px 0 16px;padding:10px;border:1px solid #435260;border-radius:6px;background:#111720;color:white}
+button{background:#53d8ed;color:#102536;font-weight:bold;cursor:pointer}
+p{overflow-wrap:anywhere;color:#b9c9d6}
+</style>
+<h2>Add to PlayArr</h2><form>
+<label>PlayArr web address<input type="url" required placeholder="https://nas.example/playarr/" id="server"></label>
+<label>Library<select id="kind"><option>Content Creators</option><option>TV Shows</option><option>Movies</option></select></label>
+<p id="source"></p><button>Open for review</button><div role="alert"></div></form>
+<script src="popup.js"></script>

@@ -1,0 +1,8 @@
+{
+ "manifest_version": 3,
+ "name": "Add to PlayArr",
+ "version": "1.1",
+ "description": "Review a channel, show or movie in your PlayArr library.",
+ "permissions": ["activeTab","storage"],
+ "action": {"default_popup":"popup.html"}
+}

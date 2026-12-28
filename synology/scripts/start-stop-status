@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+umask 077
+dir="${SYNOPKG_PKGVAR:?}"
+bin="${SYNOPKG_PKGDEST:?}/bin"
+pidfile="$dir/playarr.pid"
+running() {
+  test -s "$pidfile" || return 1
+  pid=$(cat "$pidfile")
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  test "$pid" -gt 1 && kill -0 "$pid" 2>/dev/null && {
+    exe=$(readlink "/proc/$pid/exe") || return 1
+    case "$exe" in
+      "$(readlink -f "$dir")"/app-updates/*/*) test -x "$exe" ;;
+      */qemu-x86_64*) tr '\000' '\n' < "/proc/$pid/cmdline" | grep -Fxq "$bin/playarr" ;;
+      *) test "$exe" = "$(readlink -f "$bin/playarr")" ;;
+    esac
+  }
+}
+case "$1" in
+  start)
+    if running; then exit 0; fi
+    ffbin=/var/packages/ffmpeg8/target/bin
+    for tool in ffmpeg8 ffprobe8; do
+      [ -x "$ffbin/$tool" ] || { echo "SynoCommunity FFmpeg 8 missing $tool" >&2; exit 1; }
+    done
+    mkdir -p "$dir/tools" "$dir/runtime"
+    export PYTHONUTF8=1 TMPDIR="$dir/runtime" PLAYARR_SVT_ZIP="$dir/tools/svtplay-dl.zip"
+    export PATH="$dir/tools:$bin:$ffbin:/usr/local/bin:/usr/bin:/bin" HOME="$dir" PLAYARR_CONFIG="$dir"
+    export PLAYARR_DSM=1 PLAYARR_ADDR=127.0.0.1:8786
+    # Only read legacy passwords. The install wizard owns new login choices.
+    if [ ! -s "$dir/account.json" ] && [ -s "$dir/password" ]; then
+      PLAYARR_PASSWORD=$(cat "$dir/password")
+      export PLAYARR_PASSWORD
+    fi
+    PLAYARR_MEDIA="$dir/media"
+    if [ -s "$dir/media-path" ]; then export PLAYARR_CUSTOM_MEDIA=1; PLAYARR_MEDIA=$(cat "$dir/media-path"); fi
+    export PLAYARR_MEDIA
+    cd "$dir"
+    "$bin/playarr" </dev/null >>"$dir/service.log" 2>&1 &
+    echo "$!" > "$pidfile"
+    sleep 2
+    running
+    ;;
+  stop)
+    if running; then
+      kill "$pid"
+      for i in 1 2 3 4 5; do running || exit 0; sleep 1; done
+      if running; then exit 1; fi
+    fi
+    exit 0 ;;
+  status) if running; then exit 0; else exit 3; fi ;;
+  *) exit 1 ;;
+esac

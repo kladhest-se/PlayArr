@@ -1,0 +1,13 @@
+services:
+  playarr:
+    build: .
+    image: playarr:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8786:8786"
+    environment:
+      PLAYARR_PASSWORD: ${PLAYARR_PASSWORD:?Set a unique password}
+    volumes:
+      - ./config:/config
+      - ./media:/media/playarr
+    user: "${PLAYARR_UID:-10001}:${PLAYARR_GID:-10001}"

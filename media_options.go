@@ -1,0 +1,103 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/user"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+// SVT writes carriage-return delimited counters on stderr, sometimes split across writes.
+type svtCounter struct {
+	pending string
+	report  func(float64)
+}
+
+var counterPattern = regexp.MustCompile(`\[([0-9]{1,20})/([0-9]{1,20})\]\[`)
+
+func (s *svtCounter) Write(b []byte) (int, error) {
+	text := s.pending + string(b)
+	s.pending = text
+	for _, m := range counterPattern.FindAllStringSubmatchIndex(text, -1) {
+		n, _ := strconv.ParseFloat(text[m[2]:m[3]], 64)
+		total, _ := strconv.ParseFloat(text[m[4]:m[5]], 64)
+		if total > 0 && n <= total {
+			s.report(min(99, 100*n/total))
+		}
+		s.pending = text[m[1]:]
+	}
+	s.pending = s.pending[max(0, len(s.pending)-48):]
+	return len(b), nil
+}
+
+func (p Preferences) mediaMode() (os.FileMode, int, error) {
+	n, e := strconv.ParseUint(p.FolderMode, 8, 9)
+	if e != nil || len(p.FolderMode) != 3 || n&0700 != 0700 {
+		return 0, -1, fmt.Errorf("Use three octal digits starting with 7 for chmod Folder")
+	}
+	group := strings.TrimSpace(p.MediaGroup)
+	if group == "" {
+		return os.FileMode(n), -1, nil
+	}
+	gid, e := strconv.ParseUint(group, 10, 31)
+	if e != nil {
+		g, err := user.LookupGroup(group)
+		if err != nil {
+			return 0, -1, fmt.Errorf("Unknown group %q. Try a numeric GID", group)
+		}
+		gid, e = strconv.ParseUint(g.Gid, 10, 31)
+		if e != nil {
+			return 0, -1, e
+		}
+	}
+	return os.FileMode(n), int(gid), nil
+}
+func (p Preferences) setMediaMode(f *os.File) error {
+	if !p.SetPermissions {
+		return nil
+	}
+	mode, gid, e := p.mediaMode()
+	if e != nil {
+		return e
+	}
+	info, e := f.Stat()
+	if e != nil {
+		return e
+	}
+	if !info.IsDir() {
+		if !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+			return fmt.Errorf("Skipping non-regular or hard-linked file")
+		}
+		mode &= 0666
+	}
+	if gid >= 0 {
+		if e = f.Chown(-1, gid); e != nil {
+			return e
+		}
+	}
+	return f.Chmod(mode)
+}
+func (a *App) applyMediaMode(p Preferences, root *os.Root, path string) {
+	if !p.SetPermissions {
+		return
+	}
+	info, e := root.Lstat(path)
+	if e == nil && (info.Mode().IsRegular() || info.IsDir()) {
+		var f *os.File
+		f, e = root.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if e == nil {
+			defer f.Close()
+			current, err := f.Stat()
+			if err != nil || !os.SameFile(info, current) {
+				return
+			}
+			e = p.setMediaMode(f)
+		}
+	}
+	if e != nil {
+		a.event("Permissions", "Error", path+" · "+e.Error())
+	}
+}

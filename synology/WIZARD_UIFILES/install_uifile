@@ -1,0 +1,65 @@
+[
+  {
+    "step_title": "PlayArr account",
+    "invalid_next_disabled_v2": true,
+    "items": [
+      {
+        "desc": "Leave both password fields blank on a fresh install to disable PlayArr sign-in. Anyone who can reach PlayArr will have full administrator access, including the API key. Use this only on a trusted network. Blank fields preserve existing credentials."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_user",
+            "desc": "Username",
+            "validator": {
+              "allowBlank": true,
+              "regex": {
+                "expr": "/^[A-Za-z0-9_.-]{0,48}$/",
+                "errorText": "Use letters, numbers, periods, underscores or hyphens."
+              }
+            },
+            "defaultValue": "admin"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_pass",
+            "desc": "Password (optional)",
+            "validator": {
+              "allowBlank": true,
+              "regex": {
+                "expr": "/^.{0,256}$/",
+                "errorText": "Use 1 to 256 characters."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_confirm",
+            "desc": "Confirm password",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "DSM permissions and launch",
+    "invalid_next_disabled_v2": true,
+    "items": [
+      {
+        "desc": "At each package start DSM grants sc-playarr read/write access to the entire download-playarr share and creates it if missing. For other shares grant the sc-playarr system user read/write access in Control Panel \u2192 Shared Folder. Open PlayArr from the DSM main menu to edit folders under Settings \u2192 Root Folders. New libraries use incomplete, tv-shows, movies and content creators in this share. Existing libraries keep their settings."
+      }
+    ]
+  }
+]

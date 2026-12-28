@@ -1,0 +1,8 @@
+config/
+media/
+dist/
+.env
+playarr
+
+.DS_Store
+version.log

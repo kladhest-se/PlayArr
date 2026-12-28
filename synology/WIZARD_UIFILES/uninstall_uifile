@@ -1,0 +1,11 @@
+[
+  {
+    "step_title": "Remove PlayArr",
+    "invalid_next_disabled_v2": true,
+    "items": [
+      {
+        "desc": "Stop active downloads and back up the package data before removal. Videos in external shared folders are kept. Package-local files, login settings and queue data may be lost."
+      }
+    ]
+  }
+]

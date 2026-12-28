@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+umask 077
+fail() {
+  printf 'PlayArr setup failed — %s\n' "$1" >&2
+  if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then
+    printf 'PlayArr setup failed — %s\n' "$1" > "$SYNOPKG_TEMP_LOGFILE" || :
+  fi
+  exit 1
+}
+echo "PlayArr postinst started as $(id -un) group $(id -gn)" >&2
+[ -n "${SYNOPKG_PKGVAR:-}" ] && [ -w "$SYNOPKG_PKGVAR" ] || fail "Package data directory is unavailable or not writable."
+export PLAYARR_CONFIG="$SYNOPKG_PKGVAR"
+[ -n "${SYNOPKG_PKGDEST:-}" ] && [ -x "$SYNOPKG_PKGDEST/bin/playarr" ] || fail "Package executable is unavailable."
+if detail=$("$SYNOPKG_PKGDEST/bin/playarr" init-dsm 2>&1); then
+  echo "PlayArr postinst completed" >&2
+else
+  fail "${detail:-Application initialization failed}"
+fi
