@@ -48,6 +48,7 @@ var sharedJS string
 var page = strings.NewReplacer("__app.css__", stylesheet+"\n"+sharedCSS, "__app.js__", sharedJS+"\n;"+application, "__presentation.js__", presentation).Replace(templatePage)
 
 type Video struct {
+	staged                   string
 	WatchState               playbackMark
 	WatchRevision            string
 	WatchChanged             int64
@@ -371,7 +372,7 @@ func (a *App) scan(c *Channel, create bool) error {
 
 	for i := range c.Videos {
 		v := &c.Videos[i]
-		if found[v.ID] && v.Status != "Downloading" && !v.Replacing {
+		if found[v.ID] && v.Status != "Processing" && v.Status != "Downloading" && !v.Replacing {
 			v.Missing = false
 			v.Status = "Downloaded"
 			v.Progress = 100
@@ -560,7 +561,7 @@ func (a *App) changeAtRoot(action string, c Channel, id string, auto bool, root 
 				return errors.New("Restore recycled files or wait for retention to expire before deleting this title")
 			}
 			for _, v := range old.Videos {
-				if v.Status == "Downloading" || v.Status == "Queued" {
+				if v.Status == "Processing" || v.Status == "Downloading" || v.Status == "Queued" {
 					return errors.New("Wait for active jobs and cancel queued videos first")
 				}
 			}
@@ -993,12 +994,23 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 			}
 			folder = filepath.Dir(filepath.Join(folder, video.LocalPath))
 			name = filepath.Base(video.LocalPath)
+		} else if video.staged = a.arr.stagePath(filepath.Join(folder, name)); video.staged != "" {
+			if e := root.Link(partial, video.staged); e != nil {
+				return e
+			}
 		} else if e := root.Link(partial, filepath.Join(folder, name)); e != nil {
 			return e
 		}
-		if fi, err := root.Lstat(filepath.Join(folder, name)); err == nil {
+		source := filepath.Join(folder, name)
+		if video.staged != "" {
+			source = video.staged
+		}
+		if fi, err := root.Lstat(source); err == nil {
+			video.Bytes = fi.Size()
 			video.LocalRevision = revision(fi)
 			video.LocalPath, _ = filepath.Rel(item.Folder, filepath.Join(folder, name))
+		} else {
+			return err
 		}
 		if p.SaveArt {
 			libraryArt(ctx, root, item, *video, p)
@@ -1186,8 +1198,17 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 								v.Technical = selected.Technical
 								v.DownloadSeconds = max(int64(1), int64(time.Since(started).Seconds()))
 								v.Bytes = selected.Bytes
-								a.channels[ci].recordLocal(*v)
-								go a.arrNew(c.ID, v.ID)
+								if selected.staged != "" {
+									v.Status = "Processing"
+									var modified, size int64
+									fmt.Sscanf(v.LocalRevision, "%d-%d", &modified, &size)
+									a.arr.enqueueDownload(arrItem{c.ID, v.ID, c.Title + " · " + v.Title, c.Base, selected.staged, size, modified}, filepath.Join(c.Folder, v.LocalPath))
+								} else {
+									a.channels[ci].recordLocal(*v)
+									if selected.Replacing {
+										go a.arrNew(c.ID, v.ID)
+									}
+								}
 							}
 							v.Finished = time.Now().Unix()
 							a.save()
@@ -1203,7 +1224,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 							other := a.links
 							other.Plex = ""
 							go other.notify(Event{kind, c.Title, v.ID, v.Title})
-							if err == nil {
+							if err == nil && selected.staged == "" {
 								events := []string{"Import"}
 								if selected.Replacing {
 									events = []string{"Upgrade", "UpgradeDelete"}

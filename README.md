@@ -81,3 +81,7 @@ YouTube transfers run one at a time and wait two minutes after each download att
 Update BrokkrMedia to support /v2/job first. Open Settings → Remote Transcoding → Conversion profiles. Each app keeps its own rules across workers. Apple ecosystem defaults to MP4 with HEVC (hvc1) and AAC-LC. Universal compatibility targets H.264. Storage efficient uses HEVC and rejects larger results. Custom lets you change quality, AAC bitrate, stream copying and larger-file acceptance.
 
 Scan library checks compatibility without replacing files. Scan again after changing profiles to refresh decisions. Each new job keeps the profile it started with. Matching streams can be copied, including remuxing without encoding. The app skips detected HDR, 10/12-bit sources and extra tracks. Test one conversion before bulk conversion. Successful imports replace originals and the Apple preset allows larger output.
+
+## Remote jobs in Activity → Queue
+
+Enable automatic conversion in Settings → Remote Transcoding after testing the worker. New video downloads wait in a hidden file in the destination directory while the worker inspects them. The app imports the original when the profile skips conversion or installs the verified MP4 after conversion. If a staged job fails or is cancelled, use Retry or Import original. Scan & manage videos opens the library scan and conversion controls. Download pauses and conversion pauses remain independent.
