@@ -842,7 +842,7 @@ function navigation(pairs){
  const subIcons={Playlists:'M3 5h17M3 10h17M3 15h8M15 14l6 4-6 4z','TV Shows':'M2 5h20v13H2zM8 21h8',Movies:'M3 4h18v16H3zM3 10h18M7 4l3 6M14 4l3 6',Creators:'M8 5l11 7-11 7z'}
  const icons={Discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5Z',Home:'M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21',Library:'M3 4v16M8 4v16M13 4l7 16',Calendar:'M3 6h18v15H3zM3 10h18M8 3v5M16 3v5',Statistics:'M3 3v18h18M8 16v-5M13 16V5M18 16V9',Wanted:'M12 3L2 21h20zM12 10v4M12 17v.3',Queue:'M12 3v12M7 10l5 5 5-5M3 15v6h18v-6',History:'M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2',Settings:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5h4v4h-4zM7 15h4v4H7z',Status:'M4 4h16v13H4zM2 20h20',logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'}
  const link=(key,title=key,count=0,selected=view===key)=>button(key,(icons[key]?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>':'')+title+(count?' <b>'+count+'</b>':''),selected?'active':'')
- const settings=['Settings','settings','links','mediaServers','access'].includes(view)||configPages.includes(view)
+ const settings=['Settings','settings','links','access'].includes(view)||configPages.includes(view)
  const system=systemPages.includes(view),library=['Library','Add'].includes(view)
  $('nav').innerHTML='<button id="fold"></button><small>Media</small>'+link('Home')+link('Discover')+link('Library','Library',0,library&&category==='All')+
  (library?['TV Shows','Movies','Creators','Playlists'].map(k=>'<button class="sub '+(category===k?'active':'')+'" data-act="category" data-kind="'+k+'">'+'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="'+subIcons[k]+'"/></svg>'+(k==='Creators'?'Content Creators':k)+'</button>').join(''):'')+
@@ -1331,7 +1331,8 @@ async function dashboard(key){
  for(const id of ['theme','accent'])$(id).onchange=e=>{localStorage.setItem(id,e.target.value);appearance()}
  }
  else if(key==='Tags'){submit.remove();host.innerHTML=group('Library tags',channels.filter(c=>c.Tags).map(c=>line(c.Title,esc(c.Tags))).join('')||'Edit a library item to assign tags.')}
- else{submit.remove();host.innerHTML=group('Metadata sources',line('Provider','Titles, descriptions and availability')+line('Movies','IMDb title suggestions and artwork. Add an OMDb key in Sources for ratings and credits.')+line('TVmaze','TVDB folder identification, air dates, cast, directors, season posters, IMDb and TheTVDB references')+line('Refresh','Use System → Tasks to change the schedule.'))}
+ else{submit.remove();host.innerHTML=group('Metadata sources',line('Provider','Titles, descriptions and availability')+line('Movies','IMDb title suggestions and artwork. Add an OMDb key in Services for ratings and credits.')+line('TVmaze','TVDB folder identification, air dates, cast, directors, season posters, IMDb and TheTVDB references')+line('Refresh','Use System → Tasks to change the schedule.'))}
+ if(key==='Metadata')tubeMetaPanel(host,'YouTube creators and playlists')
  if(submit.isConnected&&key!=='Profiles')desk.defaultsFor(host,{...state.Defaults,FolderMode:'775'})
  }
  }catch(e){host.textContent=e.message}
@@ -1517,7 +1518,7 @@ function render(){
  const pages={Queue:v=>active(v),Completed:v=>v.Status==='Downloaded',Failed:v=>v.Status==='Failed'}
  updateJobTotals(pairs)
  navigation(pairs)
- if(['settings','links','mediaServers','access'].includes(view)||configPages.includes(view)||systemPages.includes(view))return
+ if(['settings','links','access'].includes(view)||configPages.includes(view)||systemPages.includes(view))return
  if(mediaPages.includes(view)){collection(pairs);return}
  if(view==='Import'||view==='Add'||view==='Discover')return
  if(view==='Settings'){if(!$('findSetting'))main.innerHTML=settingsPage();return}
@@ -1635,14 +1636,13 @@ const kindPicker='<label>Destination for Nordic videos<select id="kind"><option>
 const settingGroups=[
  ['Library',['Downloads','Providers','Metadata','Tags']],
  ['Downloads',['Profiles']],
- ['Application',['General','UI','links','mediaServers','access']]
+ ['Application',['General','UI','links','access']]
 ]
 const settingCards=[
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
  ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
- ['mediaServers','Media Servers','Playback sync, file matches and history','M3 4h18v6H3z M3 14h18v6H3z M6 7h2 M6 17h2'],
  ['links','Connections','Notifications, media servers and video conversion','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
  ['Metadata','Metadata','Episode guides, artwork and show details','M9 9h12v12H9zM6 15H3V3h12v3'],
  ['Tags','Tags','Labels assigned to library items','M3 3h9l9 9-9 9-9-9zM8 7v2'],
@@ -2303,14 +2303,6 @@ document.onclick=async ev=>{
  if(configPages.includes(act)||systemPages.includes(act)){dashboard(act);return}
  if(mediaPages.includes(act)){channel='';view=act;$('search').value='';render();main.scrollTop=0;return}
  if(act==='Import'){importPage(b.dataset.kind).catch(error);return}
- if(act==='mediaServers'){
-  const host=settingHost(act,'Media Servers')
-  host.innerHTML=button('links','Manage connections')+'<div id="mediaServers"></div>'
-  {tubeMetaPanel($('mediaServers'),'YouTube creators and playlists');desk.mediaServers($('mediaServers'))}
-  const data=await api('connect')
-  if(host.isConnected)host.insertAdjacentHTML('afterbegin',connectionState(data))
-  return
- }
  if(act==='access'||act==='links'){preferences(act).catch(error);return}
  if(act==='settings'){setup();return}
  if(act==='close'){modal.oncancel=null;modal.close();return}
@@ -2491,6 +2483,7 @@ function connectionPage(host,data){
  const chosen=r=>r.Triggers??(r.SkipDownload?[]:['Import','Upgrade','Rename','Delete','FileDelete','UpgradeDelete'])
  const labels={Plex:'Plex Media Server',Discord:'Discord',Slack:'Slack',Webhook:'Custom webhook',TV4Token:'TV4 Play',Gotify:'Gotify',Ntfy:'ntfy',Telegram:'Telegram',Jellyfin:'Jellyfin',Emby:'Emby'}
  const types=['Plex','Jellyfin','Emby','Discord','Slack','Webhook','Ntfy','Gotify','Telegram']
+ if(!data.Token)data={...data,Plex:''}
  const available=types.filter(k=>!data[k])
  host.className='connections'
  function card(k){
@@ -2508,12 +2501,12 @@ function connectionPage(host,data){
   const server=['Emby','Jellyfin'].includes(k),tv=k==='TV4Token',plex=k==='Plex',existing=!!data[k],rule=data.Rules?.[k]||{}
   const secret=plex?'Token':k
   const check=(id,title,off)=>`<label><input id="${id}" type="checkbox" ${off?'':'checked'}> ${title}</label>`
-  modal.innerHTML=`<h2>${existing?'Edit':'Add'} ${labels[k]}</h2><form id="linkEditor">
+  modal.innerHTML=`<h2>${existing?'Edit':'Add'} ${labels[k]}</h2><form id="linkEditor"><div class="drawerBody">
    ${tv?'':`<label>Name<input id="linkName" maxlength="80" placeholder="${labels[k]}" value="${esc(rule.Name||'')}"></label>${check('linkEnabled','Enabled',rule.Disabled)}`}
    ${plex?`<button id="plexLogin" data-login type="button">${existing?'Reconnect':'Sign in'} with Plex</button>
    <label>Server<select required name="Address" id="linkURL"><option value="${esc(data.Plex||'')}">${esc(data.Plex||'Sign in to discover servers')}</option></select></label>
    <label>Library<select id="plexSection" name="Section"><option value="">Match folders automatically</option>${data.Section?`<option selected value="${esc(data.Section)}">Saved library ${esc(data.Section)}</option>`:''}</select></label>
- <small>Leave blank to match media folders automatically. A section ID sends all scans to that library.</small>`:
+ <small>Leave blank to match media folders automatically. Select a library to send every scan there.</small>`:
    server?`<label>Server URL<input type="url" id="mediaURL" placeholder="http://server:8096" ${existing?'':'required'}></label>
    <label>API key<input id="mediaSecret" type="password" autocomplete="off" ${existing?'':'required'}></label>
    <small>${existing?'Leave both fields blank to keep the current connection. Enter both to replace it.':'Include any server path prefix. Enter the key separately.'}</small>`:
@@ -2525,17 +2518,18 @@ function connectionPage(host,data){
    <p class="muted">Test checks access without starting a scan.</p>`:
    `<h3>Triggers</h3>${check('onDownload','Download completed',rule.SkipDownload)}${server?'':check('onFailure','Download failed',rule.SkipFailed)}
    <p class="muted">${server?'Test checks server access. Downloads trigger a library scan.':'Test sends a sample notification to this destination.'}</p>`}
-   <p role="status" id="linkResult"></p><div class="actions">
+   <p role="status" id="linkResult"></p></div><div class="actions">
    ${existing?'<button type="button" class="danger" id="removeLink">Remove</button>':''}
    ${tv?'':'<button type="button" id="testLink">Test</button>'}
    <button type="button" data-act="close">Cancel</button><button class="primary">Save</button></div></form>`
   const form=$('linkEditor'),result=$('linkResult')
   let session=''
+  if(plex||k==='Jellyfin')playbackPanel(form,k,existing)
   if(plex)arrUI.plexLogin(form,modal,result,false,data.Plex,id=>session=id)
   async function send(action){
    const remove=action==='remove'
    if(remove&&!await ask('Remove '+labels[k]+' and its saved credentials?'))return
-   if(!remove&&!form.reportValidity())return
+   if(!remove&&(!form.reportValidity()||form.querySelector('select[name]:disabled')))return
    const payload={Action:remove?'save':action,Agent:k}
    if(!tv){
     payload.Rule=remove?{}:{Name:$('linkName').value.trim(),Disabled:!$('linkEnabled').checked,SkipDownload:!plex&&!$('onDownload').checked,SkipFailed:server||!plex&&!$('onFailure').checked}

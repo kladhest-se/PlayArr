@@ -15,9 +15,17 @@ type libraryChoice struct{ Key, Title, Type string }
 func (a *App) plexChoices(ctx context.Context, session, address string) ([]libraryChoice, error) {
 	a.Lock()
 	login := a.plexSessions[session]
-	token := login.servers[address]
+	var token string
+	// Never forward a stored token to an address chosen by the browser.
+	if session == "" {
+		if address != "" && address == a.links.Plex {
+			token = a.links.Token
+		}
+	} else if time.Now().Before(login.expires) {
+		token = login.servers[address]
+	}
 	a.Unlock()
-	if token == "" || time.Now().After(login.expires) {
+	if token == "" {
 		return nil, errors.New("Sign in again and select a Plex server")
 	}
 	req, e := http.NewRequestWithContext(ctx, "GET", address+"/library/sections", nil)

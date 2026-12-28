@@ -48,7 +48,7 @@ Find the unsigned SPK and checksum in `dist/`. Back up your configuration and da
 
 ## Connections
 
-In **Settings → Connections**, choose **Plex → Configure → Sign in with Plex**. Approve access, select your server and libraries, then save.
+In **Settings → Connections**, choose **Add connection → Plex → Sign in with Plex**. Approve access, select your server and libraries, then save.
 
 For optional conversions, open the app over HTTPS and choose **BrokkrMedia → Configure**. Enter the worker HTTPS address, select **Connect with BrokkrMedia**, and approve the displayed app address in the dashboard. Return to the app and select **Test and save**.
 
@@ -56,7 +56,7 @@ For optional conversions, open the app over HTTPS and choose **BrokkrMedia → C
 
 Pair the primary server under **BrokkrMedia connection**. To add another computer, pause conversions, enter its HTTPS address, connect or paste its own pairing code, verify its folder settings and select **Add as extra worker**. **Test and save** edits the primary connection. Use **Check capacity** to see available slots. Resume the queue after setup.
 
-All workers in a pool need the capacity API and access to the same source files. Each can use a separate media prefix, certificate, credential and optional finished folder. A single connection still works with older workers. With two to eight workers, the client can dispatch up to one concurrent request per configured worker in total. It prefers the server with the most free slots and waits locally when none is available. Active streams stay on their original server. Check a failed transfer before retrying.
+All workers in a pool need the capacity API and access to the same source files. Each can use a separate media root, certificate, credential and optional shared base directory. A single connection still works with older workers. With two to eight workers, the client can dispatch up to one concurrent request per configured worker in total. It prefers the server with the most free slots and waits locally when none is available. Active streams stay on their original server. Check a failed transfer before retrying.
 
 ### Services and media permissions
 
@@ -65,3 +65,9 @@ Open Settings → Services to manage enabled providers. Choose Add service to re
 Settings → Connections lists saved integrations. Choose Add connection to pair BrokkrMedia or configure a media server or notification endpoint.
 
 In Media Management, enable Set permissions to set octal folder and file modes. For example, folder mode 775 gives files mode 664 when file mode is empty. Owner and group accept names or numeric IDs. Blank values preserve ownership. DSM can reject ownership changes by the package account. Check System → Logs for errors.
+
+### Playback sync and worker storage
+
+Open Settings → Connections and select the saved Plex or Jellyfin connection. Plex loads the available libraries from the saved server. Use Refresh libraries to retry. Library scans require permission on the server. Under Playback sync, use Find libraries, select a library and compare files before enabling sync. The optional private metadata provider is under Settings → Metadata.
+
+Choose Add connection → BrokkrMedia. Set Media root to the parent of the mapped library folders. For a file under `/media/tv`, use `/media` and map `tv` on the worker. Leave Shared base directory empty for HTTPS delivery. For shared delivery enter the client path to the worker’s `BaseDir`. The app uses `finished/playarr` within it. Test and save verifies that both devices see the same output directory. Previously configured output folders remain usable.
