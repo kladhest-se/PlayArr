@@ -38,6 +38,15 @@ func (p Preferences) mediaMode() (os.FileMode, int, error) {
 	if e != nil || len(p.FolderMode) != 3 || n&0700 != 0700 {
 		return 0, -1, fmt.Errorf("Use three octal digits starting with 7 for chmod Folder")
 	}
+	if p.FileMode != "" {
+		n, err := strconv.ParseUint(p.FileMode, 8, 9)
+		if err != nil || len(p.FileMode) != 3 || n&0600 != 0600 {
+			return 0, -1, fmt.Errorf("Use three octal digits with owner read and write for files")
+		}
+	}
+	if _, err := p.mediaUID(); err != nil {
+		return 0, -1, err
+	}
 	group := strings.TrimSpace(p.MediaGroup)
 	if group == "" {
 		return os.FileMode(n), -1, nil
@@ -72,13 +81,37 @@ func (p Preferences) setMediaMode(f *os.File) error {
 			return fmt.Errorf("Skipping non-regular or hard-linked file")
 		}
 		mode &= 0666
-	}
-	if gid >= 0 {
-		if e = f.Chown(-1, gid); e != nil {
-			return e
+		if p.FileMode != "" {
+			n, _ := strconv.ParseUint(p.FileMode, 8, 9)
+			mode = os.FileMode(n)
 		}
 	}
-	return f.Chmod(mode)
+	uid, err := p.mediaUID()
+	if err != nil {
+		return err
+	}
+	if err = f.Chmod(mode); err != nil {
+		return err
+	}
+	if gid >= 0 || uid >= 0 {
+		return f.Chown(uid, gid)
+	}
+	return nil
+}
+func (p Preferences) mediaUID() (int, error) {
+	name := strings.TrimSpace(p.MediaUser)
+	if name == "" {
+		return -1, nil
+	}
+	uid, e := strconv.ParseUint(name, 10, 31)
+	if e != nil {
+		u, err := user.Lookup(name)
+		if err != nil {
+			return -1, fmt.Errorf("Unknown owner %q. Try a numeric UID", name)
+		}
+		uid, e = strconv.ParseUint(u.Uid, 10, 31)
+	}
+	return int(uid), e
 }
 func (a *App) applyMediaMode(p Preferences, root *os.Root, path string) {
 	if !p.SetPermissions {

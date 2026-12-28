@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0045"
+const release = "0.1-0046"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -39,33 +39,34 @@ type SourceRule struct {
 	Tags                                             string
 }
 type Preferences struct {
-	CompatibilityDefaults                             bool
-	SeriesDirectory, MovieDirectory, CreatorDirectory string
-	SaveArt, CleanSeasons                             bool
-	DailyTemplate, DocumentaryTemplate                string
-	RecycleDays                                       int
-	WriteNFO                                          bool
-	SubtitleLanguages                                 string
-	MinMiB                                            int
-	VerifyOutput                                      bool
-	DownloadSubtitles                                 *bool
-	Sources                                           map[string]SourceRule
-	Disabled                                          map[string]bool
-	Recreate, UnmonitorDeleted                        bool
-	SetPermissions, RelativeDates, TwelveHour         bool
-	FolderMode, MediaGroup, DateFormat                string
-	CrossService                                      bool
-	PeakRate, PeakStart, PeakEnd                      int
-	DiscoveryAlerts, SaveExpiring, ExpiryAlerts       bool
-	ExpiryDays                                        int
-	Labels, Provider                                  map[string]string
-	Feed                                              string
-	MovieTemplate, CreatorTemplate                    string
-	Name, Zone, Hosts, Base, Template, Default, Level string
-	Seasons, Compact                                  bool
-	LogDays, Keep, Reserve                            int
-	Profiles                                          []Profile
-	Minutes                                           map[string]int
+	CompatibilityDefaults                                   bool
+	SeriesDirectory, MovieDirectory, CreatorDirectory       string
+	SaveArt, CleanSeasons                                   bool
+	DailyTemplate, DocumentaryTemplate                      string
+	RecycleDays                                             int
+	WriteNFO                                                bool
+	SubtitleLanguages                                       string
+	MinMiB                                                  int
+	VerifyOutput                                            bool
+	DownloadSubtitles                                       *bool
+	Sources                                                 map[string]SourceRule
+	Disabled                                                map[string]bool
+	Recreate, UnmonitorDeleted                              bool
+	SetPermissions, RelativeDates, TwelveHour               bool
+	AddedServices                                           map[string]bool
+	FolderMode, FileMode, MediaUser, MediaGroup, DateFormat string
+	CrossService                                            bool
+	PeakRate, PeakStart, PeakEnd                            int
+	DiscoveryAlerts, SaveExpiring, ExpiryAlerts             bool
+	ExpiryDays                                              int
+	Labels, Provider                                        map[string]string
+	Feed                                                    string
+	MovieTemplate, CreatorTemplate                          string
+	Name, Zone, Hosts, Base, Template, Default, Level       string
+	Seasons, Compact                                        bool
+	LogDays, Keep, Reserve                                  int
+	Profiles                                                []Profile
+	Minutes                                                 map[string]int
 }
 type Task struct {
 	Last, Next       time.Time

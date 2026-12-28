@@ -654,7 +654,7 @@ func (a *App) changeAtRoot(action string, c Channel, id string, auto bool, root 
 						}
 					} else if action == "queue" && (v.Status == "Available" || v.Status == "Failed") {
 						if a.sys.Pref.Disabled[videoSource(*old, *v)] {
-							return errors.New("Enable this source under Settings → Sources")
+							return errors.New("Enable this source under Settings → Services")
 						}
 						v.Status = "Queued"
 						v.Attempts = 0
@@ -1491,7 +1491,7 @@ func (a *App) command(w http.ResponseWriter, r *http.Request, action string) {
 		service = "YouTube"
 	}
 	if (action == "search" || action == "discover") && (prefs.Disabled[service] || prefs.Sources[service].NoSearch) || (action == "import" || action == "add" || action == "single" || action == "preview") && prefs.Disabled[serviceName(Channel{Source: req.URL})] {
-		http.Error(w, "Source disabled in Settings → Sources", 400)
+		http.Error(w, "Source disabled in Settings → Services", 400)
 		return
 	}
 	if action == "import" {

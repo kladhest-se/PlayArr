@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var cooling = errors.New("Provider temporarily paused. See Settings → Providers")
+var cooling = errors.New("Provider temporarily paused. See Settings → Services")
 
 type limiter struct {
 	cooldown    time.Duration

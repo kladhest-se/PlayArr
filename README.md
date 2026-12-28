@@ -55,3 +55,11 @@ For optional conversions, open the app over HTTPS and choose **BrokkrMedia → C
 Pair the primary server under **BrokkrMedia connection**. To add another computer, pause conversions, enter its HTTPS address, connect or paste its own pairing code, verify its folder settings and select **Add as extra worker**. **Test and save** edits the primary connection. Use **Check capacity** to see available slots. Resume the queue after setup.
 
 All workers in a pool need the capacity API and access to the same source files. Each can use a separate media prefix, certificate, credential and optional finished folder. A single connection still works with older workers. With two to eight workers, the client can dispatch up to one concurrent request per configured worker in total. It prefers the server with the most free slots and waits locally when none is available. Active streams stay on their original server. Check a failed transfer before retrying.
+
+### Services and media permissions
+
+Open Settings → Services to manage enabled providers. Choose Add service to restore a removed provider. Disabling a service keeps its card and pauses queued downloads. Removing it also hides the card and retains its preferences. Manage the playback token inside TV4 Play. To delete the saved token, clear it using Remove saved credential before removing the service.
+
+Settings → Connections lists saved integrations. Choose Add connection to pair BrokkrMedia or configure a media server or notification endpoint.
+
+In Media Management, enable Set permissions to set octal folder and file modes. For example, folder mode 775 gives files mode 664 when file mode is empty. Owner and group accept names or numeric IDs. Blank values preserve ownership. DSM can reject ownership changes by the package account. Check System → Logs for errors.

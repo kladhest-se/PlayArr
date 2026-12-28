@@ -156,8 +156,6 @@ article .quick{position:absolute;right:8px;top:8px;background:#101721df;border-r
 #sourceCards{grid-auto-rows:1fr}
 #sourceCards .tile{min-width:0;overflow-wrap:anywhere}
 .profileGrid .addProfile{border:1px dashed #647282;background:transparent;min-height:145px}
-#dash .permissions label{color:#ffb562}
-#dash .permissions code{display:block;white-space:pre-wrap;margin:12px 0;color:#b9c9d6}
 @media(max-width:1250px){.settingsList{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1000px){.settingsList{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:630px){.settingsList{grid-template-columns:1fr;margin:0;gap:10px}.settingsList button{padding:16px}#dash .controls:not(.task) label:not(:has([type=checkbox])){grid-template-columns:1fr;gap:8px}#dash .controls{padding:4px 14px}}

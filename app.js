@@ -536,7 +536,7 @@ async function importPage(kind='TV Shows',path=''){
   box.replaceChildren()
   if(r.Problem||!r.Folders?.length){box.textContent=r.Problem||'No unassigned folders in this root.';return}
   const providers=(r.Kind==='Content Creators'?['YouTube']:['SVT Play','TV4 Play',...(r.Kind==='TV Shows'?['NRK TV']:[])]).filter(k=>!disabledSources[k]&&!sourceRules[k]?.NoSearch)
-  if(!providers.length){box.textContent='Enable interactive search in Settings → Sources.';return}
+  if(!providers.length){box.textContent='Enable interactive search in Settings → Services.';return}
   const cooldown=new Map()
   const normalize=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
   const rows=[]
@@ -1094,7 +1094,7 @@ async function dashboard(key){
  channel='';view=key;render();main.scrollTop=0
  const isConfig=configPages.includes(key)
  const head=isConfig?'Settings':'System'
- main.innerHTML='<div class="bar sticky"><h2>'+head+' · '+(key==='Downloads'?'Media Management':key==='Providers'?'Sources':key==='Profiles'?'Quality':key)+'</h2><div class="actions" id="tools"></div></div><div id="dash" class="body workspace">Loading…</div>'
+ main.innerHTML='<div class="bar sticky"><h2>'+head+' · '+(key==='Downloads'?'Media Management':key==='Providers'?'Services':key==='Profiles'?'Quality':key)+'</h2><div class="actions" id="tools"></div></div><div id="dash" class="body workspace">Loading…</div>'
  const host=$('dash'),tools=$('tools')
  try{
  const state=await sys('get'),p=state.Pref
@@ -1201,7 +1201,7 @@ async function dashboard(key){
  const credentials=await api('connect')
  const secret=(k,title)=>'<label>'+title+'<input autocomplete="new-password" type="password" data-secret="'+k+'" placeholder="'+(credentials[k]?'Saved · leave blank to keep':'Optional')+'"></label>'+(credentials[k]?'<label>Remove saved credential<input type="checkbox" id="'+k+'Remove"></label>':'<input type="hidden" id="'+k+'Remove">')
  submit.remove()
- host.innerHTML='<div class="grid profileGrid" id="sourceCards"></div>'+group('Movie metadata',secret('OMDb','OMDb API key for ratings and credits')+'<button id="saveKey">Save API key</button>')+group('Provider health',serviceNames.map(k=>{
+ host.innerHTML='<div class="arrServers" id="sourceCards"><button type="button" class="arrAdd" id="addService"><strong>＋</strong>Add service</button></div>'+group('Movie metadata',secret('OMDb','OMDb API key for ratings and credits')+'<button id="saveKey">Save API key</button>')+group('Provider health',serviceNames.map(k=>{
  const h=health.History?.[k]
  return line(k,esc(health.Checks[k]||'Not checked')+(h?' · '+h.OK+' of '+h.Count+' checks passed'+(h.Last?' · Last success '+displayTime(new Date(h.Last*1000)):''):'')+(k==='YouTube'?'':' · Catalogue '+stamp(health.Catalogue[k])))
  }).join('')+line('TV4 account',health.Token?(health.Expires?'Token expiry '+displayTime(new Date(health.Expires*1000)):'Token configured'):'No token')+line('TV4 playback',esc(health.Checks.Playback||'Access depends on the programme'))+line('Download speed',esc(health.Speed||'Idle'))+line('Free space',bytes(health.Free)))+group('Request limits',Object.entries(health.Pacing||{}).map(([k,v])=>line(k,esc(v))).join('')+'<small>Shared across imports, searches and scheduled tasks. Refresh status to check cooldowns.</small>')
@@ -1210,22 +1210,39 @@ async function dashboard(key){
  if(input&&(input.value.trim()||$(input.dataset.secret+'Remove').checked))await api('connect',{Action:'save',[input.dataset.secret]:input.value.trim()})
  }
  $('saveKey').onclick=async()=>{try{await saveSecret(host);await dashboard(key)}catch(e){error(e)}}
+ const choices=[]
+ $('addService').onclick=()=>settingsPicker('Add service',choices)
  for(const k of serviceNames){
  const rule=p.Sources?.[k]||{},enabled=!p.Disabled?.[k]
  const card=document.createElement('button');card.className='tile';card.dataset.source=k
- $('sourceCards').append(card)
+ const added=p.AddedServices?.[k]??(enabled||!!p.Sources?.[k]||(k==='TV4 Play'&&credentials.TV4Token))
+ choices.push([k,()=>card.click(),!!added])
+ if(added)$('addService').before(card)
  card.innerHTML='<b>'+k+'</b><p>'+(enabled?'● Enabled':'○ Disabled')+' · '+(rule.Parallel||1)+' parallel · Priority '+(rule.Priority||25)+'</p>'+[k==='Vimeo'?'Experimental · Public links':linkOnly(k)?'Public links':!rule.NoSearch&&'Interactive search',!rule.NoAuto&&'Automatic',p.Minutes[k]&&p.Minutes[k]+' min',!rule.NoUpgrades&&'Upgrade checks',p.Provider?.[k]||'Default profile'].filter(Boolean).map(x=>'<span class="eventTag">'+esc(x)+'</span>').join('')
  card.onclick=()=>{
  const toggle=(name,label,on)=>ctl(name,label,on,'checkbox')
- modal.innerHTML='<h2>Edit source · '+k+'</h2>'+toggle('Enabled','Enable source',enabled)+'<small>Disabling pauses queued jobs. Running jobs can finish.</small><h3>Search and monitoring</h3>'+(linkOnly(k)?'<small>Paste a public link in Add New. Only add videos you have permission to save. No account is used. Regional restrictions apply.</small>':toggle('Search','Interactive search',!rule.NoSearch)+'<small>Show results in Add New and Library Import. Direct links still work.</small>')+toggle('Auto','Automatic discovery and downloads',!rule.NoAuto)+toggle('Upgrades','Check for profile upgrades',!rule.NoUpgrades)+ctl('Interval','Refresh monitored titles every (minutes, 0 disables)',p.Minutes[k]??60,'number')+'<h3>Downloads</h3>'+sourceOptions(k,rule)+ctl('Profile','Default quality profile',p.Provider?.[k],['',...p.Profiles.map(x=>x.Name)])+ctl('Parallel','Parallel downloads for '+k,rule.Parallel||1,'number')+'<small>1–4 files at a time for this service. Lowering the limit lets active downloads finish.</small>'+ctl('Priority','Queue priority (1 highest, 50 lowest)',rule.Priority||25,'number')+'<small>Expiring videos take precedence.</small>'+ctl('MaxAge','Maximum age for automatic downloads (days, 0 unlimited)',rule.MaxAge||0,'number')+ctl('Tags','Automatic downloads require any of these tags',rule.Tags||'')+'<small>Separate tags with commas. Blank allows all titles.</small>'+(k==='TV4 Play'?secret('TV4Token','TV4 Play token'):'')+'<p id="sourceResult" role="status"></p><footer class="actions"><button id="testSource">Test connection</button>'+button('close','Cancel')+'<button id="saveSource" class="primary">Save</button></footer>'
+ modal.innerHTML='<h2>'+(added?'Edit':'Add')+' service · '+k+'</h2>'+(k==='TV4 Play'?secret('TV4Token','TV4 Play token'):'')+toggle('Enabled','Enabled',!added||enabled)+'<small>Disabling pauses queued jobs. Running jobs can finish.</small><h3>Search and monitoring</h3>'+(linkOnly(k)?'<small>Paste a public link in Add New. Only add videos you have permission to save. No account is used. Regional restrictions apply.</small>':toggle('Search','Interactive search',!rule.NoSearch)+'<small>Show results in Add New and Library Import. Direct links still work.</small>')+toggle('Auto','Automatic discovery and downloads',!rule.NoAuto)+toggle('Upgrades','Check for profile upgrades',!rule.NoUpgrades)+ctl('Interval','Refresh monitored titles every (minutes, 0 disables)',p.Minutes[k]??60,'number')+'<h3>Downloads</h3>'+sourceOptions(k,rule)+ctl('Profile','Default quality profile',p.Provider?.[k],['',...p.Profiles.map(x=>x.Name)])+ctl('Parallel','Parallel downloads for '+k,rule.Parallel||1,'number')+'<small>1–4 files at a time for this service. Lowering the limit lets active downloads finish.</small>'+ctl('Priority','Queue priority (1 highest, 50 lowest)',rule.Priority||25,'number')+'<small>Expiring videos take precedence.</small>'+ctl('MaxAge','Maximum age for automatic downloads (days, 0 unlimited)',rule.MaxAge||0,'number')+ctl('Tags','Automatic downloads require any of these tags',rule.Tags||'')+'<small>Separate tags with commas. Blank allows all titles.</small>'+'<p id="sourceResult" role="status"></p><footer class="actions"><button id="testSource">Test connection</button>'+button('close','Cancel')+'<button id="saveSource" class="primary">Save</button></footer>'
  showDrawer()
  const result=$('sourceResult')
+ if(added){
+ const remove=document.createElement('button')
+ remove.textContent='Remove service'
+ modal.querySelector('footer').prepend(remove)
+ remove.onclick=async()=>{
+ if(!await ask('Disable and remove '+k+'? Saved preferences and credentials will be kept.'))return
+ const updated=structuredClone(p)
+ ;(updated.AddedServices??={})[k]=false
+ ;(updated.Disabled??={})[k]=true
+ try{await sys('save',{Pref:updated});disabledSources=updated.Disabled;modal.close();await dashboard(key)}catch(e){result.textContent=e.message}
+ }
+ }
  $('testSource').onclick=async()=>{result.textContent='Connecting…';try{await sys('provider',{Name:k});result.textContent='Website reachable. Playback access was not tested.'}catch(e){result.textContent=e.message}}
  $('saveSource').onclick=async()=>{
  const x={};readFields(modal,x)
  if(!Number.isInteger(x.Parallel)||x.Parallel<1||x.Parallel>4){result.textContent='Choose 1 to 4 parallel downloads.';return}
  if(!Number.isInteger(x.Priority)||x.Priority<1||x.Priority>50||!Number.isInteger(x.Interval)||x.Interval<0||x.Interval>525600||!Number.isInteger(x.MaxAge)||x.MaxAge<0||x.MaxAge>36500){result.textContent='Check priority, interval and maximum age.';return}
  const updated=structuredClone(p)
+ ;(updated.AddedServices??={})[k]=true
  ;(updated.Disabled??={})[k]=!x.Enabled
  ;(updated.Provider??={})[k]=x.Profile
  ;(updated.Sources??={})[k]={Cooldown:x.Cooldown,Paused:x.Paused,FromHour:x.FromHour,ToHour:x.ToHour,Retries:x.Retries,RetryMinutes:x.RetryMinutes,RateKiB:x.RateKiB||0,NoSearch:!x.Search,NoAuto:!x.Auto,NoUpgrades:!x.Upgrades,Tags:x.Tags,Parallel:x.Parallel,Priority:x.Priority,MaxAge:x.MaxAge}
@@ -1294,27 +1311,28 @@ async function dashboard(key){
  }
  }else if(key==='Downloads'){
  host.innerHTML=mediaFolders()+group('Subtitles',field('DownloadSubtitles','Download and import subtitles','checkbox')+'<small>Save separate files beside new videos, such as Episode.sv.srt and Episode.en.srt. Leave languages blank for provider and profile defaults. Unknown language uses und.</small>'+field('SubtitleLanguages','Languages in preferred order, e.g. sv,en')+ctl('followSubProfile','Use quality profile settings instead',p.DownloadSubtitles==null&&p.Profiles.some(x=>x.Subs),'checkbox'))+group('File management',field('SaveArt','Save available posters and thumbnails with new downloads','checkbox')+field('CleanSeasons','Remove empty numbered season folders on scan (excluding imported shows)','checkbox')+field('RecycleDays','Recycle removed videos for this many days (0 deletes immediately, up to 365)','number')+field('WriteNFO','Write NFO metadata alongside new downloads','checkbox')+field('MinMiB','Minimum file size in MiB (0 unlimited)','number')+field('VerifyOutput','Require a readable video stream before import','checkbox')+field('Recreate','Recreate missing non-imported folders on scan','checkbox')+field('UnmonitorDeleted','Stop downloading files deleted from disk','checkbox'))+group('Scheduled limit',field('PeakRate','KiB/s per new yt-dlp transfer (0 disables)','number')+field('PeakStart','Start hour (0–23)','number')+field('PeakEnd','End hour (exclusive, equal hours disable)','number'))+group('Library automation',ctl('ExpiryDays','Prioritize titles expiring within this many days (0 disables priority)',String(p.ExpiryDays||0),['0','1','3','7'])+field('SaveExpiring','Save expiring episodes in Future mode within the priority window','checkbox')+field('ExpiryAlerts','Send expiry alerts through Connect','checkbox')+field('CrossService','Include extra numbered episodes from the other Play service when TVmaze IDs agree','checkbox')+field('DiscoveryAlerts','Notify when Scan finds an exact catalogue match','checkbox')+'<p>Scan checks unassigned folders and existing shows on SVT Play and TV4 Play. Review matches in Providers. Expiry priority only reorders queued downloads with confirmed dates.</p>')+group('New downloads',field('Reserve','Minimum free space in GiB','number'))
- host.innerHTML+=group('Permissions','<details class="permissions"><summary>Advanced · Set permissions</summary><p>Apply to new media folders, downloads, matched imports and renamed files. Existing hard-linked files are skipped. DSM must allow the package account to change permissions and use the selected group.</p>'+field('SetPermissions','Set permissions','checkbox')+ctl('FolderMode','chmod Folder',p.FolderMode||'775')+'<code id="modePreview"></code>'+field('MediaGroup','chown Group')+'<p>Enter a group name or numeric GID. Leave blank to keep the current group. The owner stays unchanged. Check System → Logs for errors.</p></details>')
+ host.innerHTML+=group('Permissions','<div class="mediaAccess">'+field('SetPermissions','Set permissions','checkbox')+ctl('FolderMode','Folder chmod',p.FolderMode||'775')+field('FileMode','File chmod')+field('MediaUser','Owner (user or UID)')+field('MediaGroup','Group (name or GID)')+'<code id="modePreview"></code><p>Leave file mode blank to derive it from folders. Blank ownership fields keep existing values. DSM must allow the change. Hard-linked files are skipped.</p></div>')
  const follow=host.querySelector('[name=followSubProfile]'),subs=host.querySelector('[name=DownloadSubtitles]')
  follow.onchange=()=>subs.disabled=follow.checked
  follow.onchange()
  namingEditors(host,p,submit)
  const mode=host.querySelector('[name=FolderMode]'),enabled=host.querySelector('[name=SetPermissions]')
  const preview=()=>{
- mode.disabled=host.querySelector('[name=MediaGroup]').disabled=!enabled.checked
+ const file=host.querySelector('[name=FileMode]')
+ for(const el of host.querySelectorAll('.mediaAccess input:not([type=checkbox])'))el.disabled=!enabled.checked
  const n=parseInt(mode.value,8)
  const format=m=>m.toString(8)+'  '+[6,3,0].map(i=>['---','--x','-w-','-wx','r--','r-x','rw-','rwx'][(m>>i)&7]).join('')
- $('modePreview').textContent=/^7[0-7]{2}$/.test(mode.value)?'Folder  '+format(n)+'\nFile    '+format(n&0o666)+'\nEquivalent umask  '+(0o777^n).toString(8).padStart(4,'0'):'Enter three octal digits starting with 7.'
+ $('modePreview').textContent=/^7[0-7]{2}$/.test(mode.value)?'Folder  '+format(n)+'\nFile    '+(file.value?(/^[67][0-7]{2}$/.test(file.value)?format(parseInt(file.value,8)):'Use 600–777 in octal'):format(n&0o666)):'Enter three octal digits starting with 7.'
 
  }
  mode.oninput=enabled.onchange=preview;preview()
- host.querySelector('.permissions').open=advanced||enabled.checked
+ host.querySelector('[name=FileMode]').oninput=preview
  }else if(key==='UI'){host.innerHTML=group('This browser',desk.densityControl()+'<label>Theme<select id="theme">'+options(['Dark','Light','System'],localStorage.getItem('theme')||'Dark')+'</select></label><label>Accent<select id="accent">'+options(['Cyan','Mint','Violet'],localStorage.getItem('accent')||'Cyan')+'</select></label><p>Keyboard shortcuts · / Search · Q Queue · H Home</p>')+group('Appearance',field('Compact','Compact rows','checkbox')+field('Zone','Time zone')+ctl('DateFormat','Date format',p.DateFormat||'YYYY-MM-DD',['YYYY-MM-DD','DD/MM/YYYY','MM/DD/YYYY'])+field('TwelveHour','12-hour clock','checkbox')+field('RelativeDates','Show yesterday, today and tomorrow','checkbox'))
  for(const id of ['theme','accent'])$(id).onchange=e=>{localStorage.setItem(id,e.target.value);appearance()}
  }
  else if(key==='Tags'){submit.remove();host.innerHTML=group('Library tags',channels.filter(c=>c.Tags).map(c=>line(c.Title,esc(c.Tags))).join('')||'Edit a library item to assign tags.')}
  else{submit.remove();host.innerHTML=group('Metadata sources',line('Provider','Titles, descriptions and availability')+line('Movies','IMDb title suggestions and artwork. Add an OMDb key in Sources for ratings and credits.')+line('TVmaze','TVDB folder identification, air dates, cast, directors, season posters, IMDb and TheTVDB references')+line('Refresh','Use System → Tasks to change the schedule.'))}
- if(submit.isConnected&&key!=='Profiles')desk.defaultsFor(host,state.Defaults)
+ if(submit.isConnected&&key!=='Profiles')desk.defaultsFor(host,{...state.Defaults,FolderMode:'775'})
  }
  }catch(e){host.textContent=e.message}
 }
@@ -1622,10 +1640,10 @@ const settingGroups=[
 const settingCards=[
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
  ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
- ['Providers','Sources','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
+ ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
  ['mediaServers','Media Servers','Playback sync, file matches and history','M3 4h18v6H3z M3 14h18v6H3z M6 7h2 M6 17h2'],
- ['links','Connections','Notifications, media servers and playback credentials','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
+ ['links','Connections','Notifications, media servers and video conversion','M8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4'],
  ['Metadata','Metadata','Episode guides, artwork and show details','M9 9h12v12H9zM6 15H3V3h12v3'],
  ['Tags','Tags','Labels assigned to library items','M3 3h9l9 9-9 9-9-9zM8 7v2'],
  ['General','General','Host, logging and automatic backups','M3 6h5m4 0h9M3 12h11m4 0h3M3 18h5m4 0h9M8 4h4v4H8zM14 10h4v4h-4zM8 16h4v4H8z'],
@@ -1857,7 +1875,7 @@ function combinedDiscovery(form,openPanel,closePanel,busy,playlistLink=''){
   rows.replaceChildren();status.textContent=''
   if(direct){
    const name=service({Source:q})
-   if(disabledSources[name]){status.textContent=name+' is disabled in Settings → Sources.';return}
+   if(disabledSources[name]){status.textContent=name+' is disabled in Settings → Services.';return}
    if(name==='YouTube'&&q.startsWith('https://')&&!/^https:\/\/(?:(?:www|m|music)[.])?(?:youtube[.]com|youtu[.]be)\//i.test(q)){
     status.textContent='Use a supported provider link.';return
    }
@@ -2066,7 +2084,7 @@ function wizard(discover=false,playlistLink=''){
   const providers=creator?['YouTube']:['SVT Play','TV4 Play',...(kind==='TV Shows'?['NRK TV']:[]),...((kind==='Movies'&&$('includeYT').checked)?['YouTube']:[])]
   if(kind==='TV Shows'){
    const enabled=providers.filter(k=>!disabledSources[k]&&!sourceRules[k]?.NoSearch)
-   $('urlHelp').textContent=enabled.length?'Search '+enabled.join(', ')+' by title or paste a Nordic provider link.':'Paste a Nordic provider link or enable interactive search in Settings → Sources.'
+   $('urlHelp').textContent=enabled.length?'Search '+enabled.join(', ')+' by title or paste a Nordic provider link.':'Paste a Nordic provider link or enable interactive search in Settings → Services.'
   }
   $('sources').textContent=''
   hits.replaceChildren();message.textContent=''
@@ -2089,7 +2107,7 @@ function wizard(discover=false,playlistLink=''){
   $('sources').textContent='Searching…'
   delay=setTimeout(async()=>{
    if(!form.isConnected)return
-   const sources=direct?['Direct link']:providers.filter(k=>!disabledSources[k]&&!sourceRules[k]?.NoSearch);if(!sources.length){$('sources').textContent='';message.textContent='Enable a source under Settings → Sources.';return}
+   const sources=direct?['Direct link']:providers.filter(k=>!disabledSources[k]&&!sourceRules[k]?.NoSearch);if(!sources.length){$('sources').textContent='';message.textContent='Enable a source under Settings → Services.';return}
    const host=hits.appendChild(document.createElement('section'))
    const count=host.appendChild(document.createElement('p'))
    count.className='resultCount'
@@ -2482,19 +2500,10 @@ function connectionPage(host,data){
    <small>${r.Name?labels[k]+' · ':''}<span class="${r.Disabled?'muted':'activeLink'}">● ${r.Disabled?'Disabled':'Enabled'}</span></small>
    <div>${tags.map(t=>'<span class="eventTag">'+t+'</span>').join('')}</div></button>`
  }
- host.innerHTML=`<h3>Media servers</h3>${connectionState(data)}<p class="muted">Point Plex or Jellyfin at the folders in Media Management. PlayArr can request a library refresh after each completed download.</p>
- <div class="arrServers">${['Plex','Jellyfin'].map(k=>data[k]?card(k):`<button data-provider="${k}"><b>${labels[k]}</b><small>${k==='Plex'?'Choose library sections and scan triggers':'Refresh the server library after downloads'}</small><span>Configure →</span></button>`).join('')}</div>
- <h3>Notifications and other connections</h3><div class="connectionGrid">${types.filter(k=>data[k]&&!['Plex','Jellyfin'].includes(k)).map(card).join('')}
- ${available.length?'<button id="newConnection"><strong>＋</strong>Add connection</button>':''}</div>
- <h3>Playback credentials</h3><div class="spread panel"><b>TV4 Play</b><button data-provider="TV4Token">${data.TV4Token?'Edit':'Add'} token</button></div>`
- const bind=root=>root.querySelectorAll('[data-provider]').forEach(b=>b.onclick=()=>edit(b.dataset.provider))
- bind(host)
+ host.innerHTML='<h3>Connections</h3><div class="arrServers">'+types.filter(k=>data[k]).map(card).join('')+'<button type="button" class="arrAdd" data-add-link><strong>＋</strong>Add connection</button></div>'
+ host.querySelectorAll('[data-provider]').forEach(b=>b.onclick=()=>edit(b.dataset.provider))
  arrUI.conversions(host,false)
- if(available.length)$('newConnection').onclick=()=>{
-  modal.innerHTML=`<div class="spread"><h2>Add connection</h2>${button('close','Close')}</div>
-  <div class="providerList">${available.map(k=>`<button data-provider="${k}"><b>${labels[k]}</b><small>${['Plex','Jellyfin','Emby'].includes(k)?'Refresh a '+k+' library':k==='Webhook'?'Send JSON to an HTTP endpoint':'Notify a channel via webhook'}</small></button>`).join('')}</div>`
-  bind(modal);showDrawer()
- }
+ connectionPicker(host,available.map(k=>[labels[k],()=>edit(k)]))
  function edit(k){
   const server=['Emby','Jellyfin'].includes(k),tv=k==='TV4Token',plex=k==='Plex',existing=!!data[k],rule=data.Rules?.[k]||{}
   const secret=plex?'Token':k
