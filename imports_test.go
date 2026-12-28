@@ -94,6 +94,12 @@ func TestEmptySeriesAndNaming(t *testing.T) {
 	if err := a.scan(&c, false); err != nil || c.Videos[0].LocalPath != name {
 		t.Fatal(err, c.Videos)
 	}
+	if err := os.Remove(filepath.Join(base, c.Folder, name)); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.scan(&c, false); err != nil || !c.Videos[0].Missing || c.Videos[0].LocalPath != "" {
+		t.Fatal(err, c.Videos)
+	}
 }
 
 func TestDottedSubtitle(t *testing.T) {

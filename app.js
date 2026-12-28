@@ -1540,7 +1540,7 @@ function render(){
  const monitor=button('monitor',c.Monitor?'Monitoring · '+esc(c.Mode||'Future'):'Set up monitoring')
  body=`<div class="bar titleBar">
    ${button('Library','‹ Library')}<span class="crumb">${esc(kind)} / ${esc(c.Title)}</span>
-   <div class="actions">${button('editItem','Edit')}<button data-act="refresh" aria-label="Refresh and scan" title="Refresh and scan">${desk.svg('refresh')} <span>Refresh &amp; scan</span></button>
+   <div class="actions">${button('editItem','Edit')}<button data-act="scan" title="Check local files without refreshing metadata">Scan files</button><button data-act="refresh" aria-label="Refresh and scan" title="Refresh and scan">${desk.svg('refresh')} <span>Refresh &amp; scan</span></button>
     <details class="moreActions"><summary aria-label="Manage title">•••</summary><div>${manage}</div></details>
    </div>
   </div>
@@ -2338,7 +2338,16 @@ document.onclick=async ev=>{
  if(act==='monitor'){configureItem(c,true).catch(error);return}
  const item=b.closest('[data-v]')?.dataset
  busy=true;b.disabled=true
- try{await api(act,{Channel:item?.c||b.dataset.c||channel,Video:item?.v});if(act==='delete')channel='';await sync(true)}catch(e){error(e)}finally{busy=false;b.disabled=false}
+ try{
+  const target={Channel:item?.c||b.dataset.c||channel,Video:item?.v}
+  if(act==='refresh'){
+   await api('scan',target)
+   await sync(true)
+   notifySuccess('Files scanned · Refreshing metadata')
+  }
+  await api(act,target)
+  if(act==='scan')notifySuccess('Local files scanned')
+  if(act==='delete')channel='';await sync(true)}catch(e){error(e)}finally{busy=false;b.disabled=false}
 }
 const lookup=$('search'),matches=document.createElement('div')
 matches.id='matches';matches.hidden=true;document.body.append(matches)
