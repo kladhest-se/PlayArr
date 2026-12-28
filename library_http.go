@@ -102,6 +102,10 @@ func (a *App) liveJobs() []liveJob {
 					j.Waiting = "Outside download hours"
 				case now.Before(videoLimit(*v).paused()):
 					j.Waiting = source + " cooldown"
+				case source == "YouTube" && now.Before(a.youtubeLast.Add(youtubeDelay(rule.YouTubeDelay))):
+					j.Waiting = youtubeWait(a.youtubeLast.Add(youtubeDelay(rule.YouTubeDelay)), now)
+				case source == "YouTube" && youtubeDelay(rule.YouTubeDelay) > 0 && running[source] > 0:
+					j.Waiting = "Waiting for current YouTube download"
 				case running[source] >= max(1, rule.Parallel):
 					j.Waiting = "Waiting for a free " + source + " slot"
 				default:

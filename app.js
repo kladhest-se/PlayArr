@@ -745,7 +745,7 @@ async function queueAction(pause){
 function queueSummary(name,jobs){
  const running=jobs.filter(([,v])=>v.Status==='Downloading').length
  const speed=jobs.reduce((sum,[,v])=>sum+(v.Hold?0:v.Transfer?.Speed||0),0)
- const limit=sourceRules[name]?.Parallel||1
+ const limit=name==='YouTube'&&(sourceRules[name]?.YouTubeDelay??120)>0?1:sourceRules[name]?.Parallel||1
  return [running+' downloading',(jobs.length-running)+' queued',speed?rateText(speed):'',
   disabledSources[name]||sourceRules[name]?.Paused?'Paused':'Limit '+limit].filter(Boolean).join(' · ')
 }
@@ -1220,7 +1220,7 @@ async function dashboard(key){
  card.innerHTML='<b>'+k+'</b><p>'+(enabled?'● Enabled':'○ Disabled')+' · '+(rule.Parallel||1)+' parallel · Priority '+(rule.Priority||25)+'</p>'+[k==='Vimeo'?'Experimental · Public links':linkOnly(k)?'Public links':!rule.NoSearch&&'Interactive search',!rule.NoAuto&&'Automatic',p.Minutes[k]&&p.Minutes[k]+' min',!rule.NoUpgrades&&'Upgrade checks',p.Provider?.[k]||'Default profile'].filter(Boolean).map(x=>'<span class="eventTag">'+esc(x)+'</span>').join('')
  card.onclick=()=>{
  const toggle=(name,label,on)=>ctl(name,label,on,'checkbox')
- modal.innerHTML='<h2>'+(added?'Edit':'Add')+' service · '+k+'</h2>'+(k==='TV4 Play'?secret('TV4Token','TV4 Play token'):'')+toggle('Enabled','Enabled',!added||enabled)+'<small>Disabling pauses queued jobs. Running jobs can finish.</small><h3>Search and monitoring</h3>'+(linkOnly(k)?'<small>Paste a public link in Add New. Only add videos you have permission to save. No account is used. Regional restrictions apply.</small>':toggle('Search','Interactive search',!rule.NoSearch)+'<small>Show results in Add New and Library Import. Direct links still work.</small>')+toggle('Auto','Automatic discovery and downloads',!rule.NoAuto)+toggle('Upgrades','Check for profile upgrades',!rule.NoUpgrades)+ctl('Interval','Refresh monitored titles every (minutes, 0 disables)',p.Minutes[k]??60,'number')+'<h3>Downloads</h3>'+sourceOptions(k,rule)+ctl('Profile','Default quality profile',p.Provider?.[k],['',...p.Profiles.map(x=>x.Name)])+ctl('Parallel','Parallel downloads for '+k,rule.Parallel||1,'number')+'<small>1–4 files at a time for this service. Lowering the limit lets active downloads finish.</small>'+ctl('Priority','Queue priority (1 highest, 50 lowest)',rule.Priority||25,'number')+'<small>Expiring videos take precedence.</small>'+ctl('MaxAge','Maximum age for automatic downloads (days, 0 unlimited)',rule.MaxAge||0,'number')+ctl('Tags','Automatic downloads require any of these tags',rule.Tags||'')+'<small>Separate tags with commas. Blank allows all titles.</small>'+'<p id="sourceResult" role="status"></p><footer class="actions"><button id="testSource">Test connection</button>'+button('close','Cancel')+'<button id="saveSource" class="primary">Save</button></footer>'
+ modal.innerHTML='<h2>'+(added?'Edit':'Add')+' service · '+k+'</h2>'+(k==='TV4 Play'?secret('TV4Token','TV4 Play token'):'')+toggle('Enabled','Enabled',!added||enabled)+'<small>Disabling pauses queued jobs. Running jobs can finish.</small><h3>Search and monitoring</h3>'+(linkOnly(k)?'<small>Paste a public link in Add New. Only add videos you have permission to save. No account is used. Regional restrictions apply.</small>':toggle('Search','Interactive search',!rule.NoSearch)+'<small>Show results in Add New and Library Import. Direct links still work.</small>')+toggle('Auto','Automatic discovery and downloads',!rule.NoAuto)+toggle('Upgrades','Check for profile upgrades',!rule.NoUpgrades)+ctl('Interval','Refresh monitored titles every (minutes, 0 disables)',p.Minutes[k]??60,'number')+'<h3>Downloads</h3>'+sourceOptions(k,rule)+ctl('Profile','Default quality profile',p.Provider?.[k],['',...p.Profiles.map(x=>x.Name)])+(k==='YouTube'?ctl('YouTubeDelay','Wait between videos (seconds)',rule.YouTubeDelay??120,'number')+'<small>0–3600 seconds. A delay runs one YouTube download at a time. Set 0 to use parallel downloads.</small>':'')+ctl('Parallel','Parallel downloads for '+k,rule.Parallel||1,'number')+'<small>1–4 files at a time for this service. Lowering the limit lets active downloads finish.</small>'+ctl('Priority','Queue priority (1 highest, 50 lowest)',rule.Priority||25,'number')+'<small>Expiring videos take precedence.</small>'+ctl('MaxAge','Maximum age for automatic downloads (days, 0 unlimited)',rule.MaxAge||0,'number')+ctl('Tags','Automatic downloads require any of these tags',rule.Tags||'')+'<small>Separate tags with commas. Blank allows all titles.</small>'+'<p id="sourceResult" role="status"></p><footer class="actions"><button id="testSource">Test connection</button>'+button('close','Cancel')+'<button id="saveSource" class="primary">Save</button></footer>'
  showDrawer()
  const result=$('sourceResult')
  if(added){
@@ -1238,13 +1238,14 @@ async function dashboard(key){
  $('testSource').onclick=async()=>{result.textContent='Connecting…';try{await sys('provider',{Name:k});result.textContent='Website reachable. Playback access was not tested.'}catch(e){result.textContent=e.message}}
  $('saveSource').onclick=async()=>{
  const x={};readFields(modal,x)
+ if(k==='YouTube'&&(!Number.isInteger(x.YouTubeDelay)||x.YouTubeDelay<0||x.YouTubeDelay>3600)){result.textContent='Choose 0 to 3600 whole seconds.';return}
  if(!Number.isInteger(x.Parallel)||x.Parallel<1||x.Parallel>4){result.textContent='Choose 1 to 4 parallel downloads.';return}
  if(!Number.isInteger(x.Priority)||x.Priority<1||x.Priority>50||!Number.isInteger(x.Interval)||x.Interval<0||x.Interval>525600||!Number.isInteger(x.MaxAge)||x.MaxAge<0||x.MaxAge>36500){result.textContent='Check priority, interval and maximum age.';return}
  const updated=structuredClone(p)
  ;(updated.AddedServices??={})[k]=true
  ;(updated.Disabled??={})[k]=!x.Enabled
  ;(updated.Provider??={})[k]=x.Profile
- ;(updated.Sources??={})[k]={Cooldown:x.Cooldown,Paused:x.Paused,FromHour:x.FromHour,ToHour:x.ToHour,Retries:x.Retries,RetryMinutes:x.RetryMinutes,RateKiB:x.RateKiB||0,NoSearch:!x.Search,NoAuto:!x.Auto,NoUpgrades:!x.Upgrades,Tags:x.Tags,Parallel:x.Parallel,Priority:x.Priority,MaxAge:x.MaxAge}
+ ;(updated.Sources??={})[k]={YouTubeDelay:x.YouTubeDelay,Cooldown:x.Cooldown,Paused:x.Paused,FromHour:x.FromHour,ToHour:x.ToHour,Retries:x.Retries,RetryMinutes:x.RetryMinutes,RateKiB:x.RateKiB||0,NoSearch:!x.Search,NoAuto:!x.Auto,NoUpgrades:!x.Upgrades,Tags:x.Tags,Parallel:x.Parallel,Priority:x.Priority,MaxAge:x.MaxAge}
  updated.Minutes[k]=x.Interval
  try{await saveSecret(modal);await sys('save',{Pref:updated});disabledSources=updated.Disabled;sourceRules=updated.Sources;modal.close();await dashboard(key)}catch(e){result.textContent=e.message}
  }

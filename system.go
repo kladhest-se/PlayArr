@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0052"
+const release = "0.1-0053"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -31,6 +31,7 @@ type Profile struct {
 	AutoSubs, External, Notify                   bool
 }
 type SourceRule struct {
+	YouTubeDelay                                     *int `json:",omitempty"`
 	Cooldown                                         int
 	Paused                                           bool
 	FromHour, ToHour, Retries, RetryMinutes, RateKiB int
@@ -138,6 +139,9 @@ func (p Preferences) valid() bool {
 		seen[x.Name] = true
 	}
 	for _, r := range p.Sources {
+		if r.YouTubeDelay != nil && (*r.YouTubeDelay < 0 || *r.YouTubeDelay > 3600) {
+			return false
+		}
 		if r.Cooldown < 0 || r.Cooldown > 1440 || r.FromHour < 0 || r.FromHour > 23 || r.ToHour < 0 || r.ToHour > 23 || r.Retries < 0 || r.Retries > 10 || r.RetryMinutes < 0 || r.RetryMinutes > 1440 || r.RateKiB < 0 || r.RateKiB > 10000000 || r.Parallel < 0 || r.Parallel > 4 || r.Priority < 0 || r.Priority > 50 || r.MaxAge < 0 || r.MaxAge > 36500 {
 			return false
 		}

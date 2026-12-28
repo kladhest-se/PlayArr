@@ -71,3 +71,7 @@ In Media Management, enable Set permissions to set octal folder and file modes. 
 Open Settings → Connections and select the saved Plex or Jellyfin connection. Plex loads the available libraries from the saved server. Use Refresh libraries to retry. Library scans require permission on the server. Under Playback sync, use Find libraries, select a library and compare files before enabling sync.
 
 In Settings → Transcoding, add a remote transcoder connection. Set Media root to the parent of the mapped library folders. For a file under `/media/tv`, use `/media` and map `tv` on the worker. Leave Shared base directory empty for HTTPS delivery. For shared delivery enter the client path to the worker’s `BaseDir`. The app uses `finished/playarr` within it. Test and save verifies that both devices see the same output directory. Previously configured output folders remain usable.
+
+## YouTube pacing
+
+YouTube transfers run one at a time and wait two minutes after each download attempt. Set the delay to 0–3600 seconds in Settings → Services → YouTube. Zero disables pacing. The timer is local to this process and resets on restart.

@@ -108,6 +108,7 @@ type Channel struct {
 	Videos                  []Video
 }
 type App struct {
+	youtubeLast    time.Time
 	arr            arrQueue
 	playbackCache  videoCache
 	adds           addQueue
@@ -1065,6 +1066,9 @@ func (a *App) claimDownload() func() {
 				continue
 			}
 			source := videoSource(c, *v)
+			if source == "YouTube" && youtubeDelay(p.Sources[source].YouTubeDelay) > 0 && (running[source] > 0 || now.Before(a.youtubeLast.Add(youtubeDelay(p.Sources[source].YouTubeDelay)))) {
+				continue
+			}
 			if v.Hold || v.NextTry > now.Unix() || !p.Sources[source].allowedAt(now) || running[source] >= max(1, p.Sources[source].Parallel) || p.Disabled[source] || now.Before(videoLimit(*v).paused()) {
 				continue
 			}
@@ -1225,6 +1229,11 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 		}
 	}
 	e := a.download(temp, item, &selected, func(p float64) { update(p, false, nil) })
+	if videoSource(item, selected) == "YouTube" {
+		a.Lock()
+		a.youtubeLast = time.Now()
+		a.Unlock()
+	}
 	update(100, true, e)
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
