@@ -50,7 +50,7 @@ Find the unsigned SPK and checksum in `dist/`. Back up your configuration and da
 
 In **Settings → Connections**, choose **Add connection → Plex → Sign in with Plex**. Approve access and select a server. Under Playback sync, optionally choose a library for each folder and a sync interval. Save and confirm to share playback history in both directions. Leave sync off for library refreshes only.
 
-For optional conversions, open **Clients** in BrokkrMedia and choose **Create client** for `playarr`. Copy the key into **Settings → Remote Transcoding → Add connection** with the HTTPS address and media root, then select **Test and save**.
+For optional conversions, open **Clients** in BrokkrMedia and choose **Add client**. Name the client, allow scanning and transcoding, grant access to the relevant media folders and save. Copy the key into **Settings → Remote Transcoding → Add connection** with the HTTPS address and media root, then select **Test and save**.
 
 ### Multiple BrokkrMedia workers
 
