@@ -1678,7 +1678,7 @@ func main() {
 	if os.Getenv("PLAYARR_DSM") == "1" {
 		a.initDSM()
 	}
-	updateAllowed = deployment() != "Standalone" && !a.loginDisabled
+	updateAllowed = deployment() != "Standalone"
 	if !a.loginDisabled && a.account == nil && len(a.password) == 0 {
 		log.Fatal("Set a nonempty PLAYARR_PASSWORD")
 	}
