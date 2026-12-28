@@ -87,7 +87,7 @@ For the private standalone artifacts, run these commands from the repository roo
 mkdir -p dist/native
 (cd dist/native && sh ../../synology/fetch-tools.sh)
 sh synology/build-svt.sh dist/native/bin
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/native/bin/playarr .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/native/bin/playarr .
 python3 synology/build.py dist/native/bin dist/PlayArr-0.1-0001-broadwellnk.spk
 docker build --platform linux/amd64 -t playarr:0.1-0001-amd64 -f synology/Dockerfile dist/native
 docker save playarr:0.1-0001-amd64 | gzip > dist/PlayArr-0.1-0001-docker-amd64.tar.gz

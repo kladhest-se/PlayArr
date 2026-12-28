@@ -34,7 +34,7 @@ for p in Path('synology/WIZARD_UIFILES').glob('*_uifile'):
  p.write_text(p.read_text().replace('Open PlayArr from','Open PlayArr SC from').replace('Existing libraries keep their settings.', 'This independent installation uses HTTPS port 18474 and its own database.'))
 PY
 go test -tags playarr_sc ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags playarr_sc -o bin/playarr .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags playarr_sc -o bin/playarr .
 for tool in yt-dlp deno svtplay-dl; do cp "$bins/$tool" bin/; done
 python3 synology/build.py bin "$out"
 echo "$out"
