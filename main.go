@@ -208,7 +208,7 @@ func preview(ctx context.Context, s string, full bool) (Channel, error) {
 	} else if !full {
 		args = append(args, "--playlist-end", strconv.Itoa(recentUploads))
 	}
-	raw, e := toolOutput(ctx, limits["YouTube"], append(args, link)...)
+	raw, e := youtubeMetadata(ctx, append(args, link)...)
 	if e != nil {
 		if ctx.Err() != nil {
 			return c, ctx.Err()

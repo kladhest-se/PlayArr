@@ -563,13 +563,13 @@ func youtubeSearch(ctx context.Context, service, q string, images map[string]str
 	out := []Hit{}
 	if service == "YouTube playlists" {
 		target := "https://www.youtube.com/results?search_query=" + url.QueryEscape(q) + "&sp=EgIQAw%253D%253D"
-		raw, e := toolOutput(ctx, limits["YouTube"], "--ignore-config", "--flat-playlist", "--playlist-end", "20", "-J", "--", target)
+		raw, e := youtubeMetadata(ctx, "--ignore-config", "--flat-playlist", "--playlist-end", "20", "-J", "--", target)
 		if e != nil {
 			return nil, errors.New("Playlist search failed. Paste a public playlist link instead.")
 		}
 		return playlistSearchHits(raw, images)
 	}
-	raw, e := toolOutput(ctx, limits["YouTube"], "--ignore-config", "--flat-playlist", "-J", "--", "ytsearch20:"+q)
+	raw, e := youtubeMetadata(ctx, "--ignore-config", "--flat-playlist", "-J", "--", "ytsearch20:"+q)
 	var result struct {
 		Entries []struct {
 			Channel      string

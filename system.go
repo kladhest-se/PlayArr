@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0057"
+const release = "0.1-0060"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -31,6 +31,7 @@ type Profile struct {
 	AutoSubs, External, Notify                   bool
 }
 type SourceRule struct {
+	YouTubeCache, YouTubeLookupGap, PreviewCache     *int `json:",omitempty"`
 	YouTubeDelay                                     *int `json:",omitempty"`
 	Cooldown                                         int
 	Paused                                           bool
@@ -139,6 +140,9 @@ func (p Preferences) valid() bool {
 		seen[x.Name] = true
 	}
 	for _, r := range p.Sources {
+		if !r.validLookups() {
+			return false
+		}
 		if r.YouTubeDelay != nil && (*r.YouTubeDelay < 0 || *r.YouTubeDelay > 3600) {
 			return false
 		}
@@ -185,6 +189,7 @@ func (a *App) initSystem() {
 	}
 	a.schedule()
 	a.sys.Pref.setCooldown()
+	a.sys.Pref.Sources["YouTube"].applyLookups()
 	a.event("System", "Info", "Started PlayArr "+release)
 }
 func (a *App) schedule() {
@@ -670,6 +675,7 @@ func (a *App) system(w http.ResponseWriter, r *http.Request) {
 		}
 		a.sys.Pref = q.Pref
 		q.Pref.setCooldown()
+		q.Pref.Sources["YouTube"].applyLookups()
 		a.schedule()
 		a.event("Settings", "Info", "Preferences saved")
 	case "item":

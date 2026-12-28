@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,7 +19,7 @@ type limiter struct {
 	slot        chan struct{}
 	interval    time.Duration
 	mu          sync.Mutex
-	next, until time.Time
+	last, until time.Time
 	failures    int
 }
 
@@ -72,11 +73,17 @@ func (l *limiter) start(ctx context.Context) error {
 	return nil
 }
 func (l *limiter) finish() { <-l.slot }
+func (l *limiter) spacing() time.Duration {
+	if l == limits["YouTube"] {
+		return currentPolicy().gap
+	}
+	return l.interval
+}
 func (l *limiter) space(ctx context.Context) error {
 	if time.Now().Before(l.paused()) {
 		return cooling
 	}
-	if delay := time.Until(l.next); delay > 0 {
+	if delay := time.Until(l.last.Add(l.spacing())); delay > 0 {
 		t := time.NewTimer(delay)
 		defer t.Stop()
 		select {
@@ -91,7 +98,7 @@ func (l *limiter) space(ctx context.Context) error {
 	if time.Now().Before(l.paused()) {
 		return cooling
 	}
-	l.next = time.Now().Add(l.interval)
+	l.last = time.Now()
 	return nil
 }
 func (l *limiter) response(code int, retry string) {
@@ -125,7 +132,10 @@ func later(a, b time.Time) time.Time {
 func pacingStatus() map[string]string {
 	result := map[string]string{}
 	for name, l := range limits {
-		msg := "One request every " + l.interval.String()
+		msg := "One request every " + l.spacing().String()
+		if l.spacing() == 0 {
+			msg = "No lookup delay"
+		}
 		if until := l.paused(); time.Now().Before(until) {
 			msg = "Paused until " + until.UTC().Format(time.RFC3339)
 		}
@@ -172,4 +182,15 @@ func toolOutput(ctx context.Context, l *limiter, args ...string) ([]byte, error)
 		}
 	}
 	return b, err
+}
+
+func youtubeMetadata(ctx context.Context, args ...string) ([]byte, error) {
+	policy := currentPolicy()
+	ttl := policy.search
+	if slices.Contains(args, "--dump-single-json") {
+		ttl = policy.preview
+	}
+	return discoveryCache.load(ctx, strings.Join(args, "\x00"), ttl, func() ([]byte, error) {
+		return toolOutput(ctx, limits["YouTube"], args...)
+	})
 }

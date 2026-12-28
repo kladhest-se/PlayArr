@@ -19,7 +19,7 @@ func (a *App) creatorTab(ctx context.Context, id, tab string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	raw, e := toolOutput(ctx, limits["YouTube"], "--ignore-config", "--flat-playlist", "--dump-single-json", "https://www.youtube.com/channel/"+id+"/"+tab)
+	raw, e := youtubeMetadata(ctx, "--ignore-config", "--flat-playlist", "--dump-single-json", "https://www.youtube.com/channel/"+id+"/"+tab)
 	if e != nil {
 		return bad
 	}

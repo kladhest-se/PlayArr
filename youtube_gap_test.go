@@ -37,17 +37,22 @@ func TestYoutubeScheduler(t *testing.T) {
 	}
 }
 func TestDelayPersistence(t *testing.T) {
+	defer activePolicy.Store(activePolicy.Load())
+	gap := 7
 	a := open(t.TempDir(), t.TempDir())
 	defer a.root.Close()
 	defer a.db.Close()
 	for _, n := range []int{45, 0} {
 		p := defaults()
-		p.Sources = map[string]SourceRule{"YouTube": {YouTubeDelay: &n}}
+		p.Sources = map[string]SourceRule{"YouTube": {YouTubeDelay: &n, YouTubeCache: &n, PreviewCache: &n, YouTubeLookupGap: &gap}}
 		raw, _ := json.Marshal(p)
 		if _, err := a.db.Exec("INSERT OR REPLACE INTO prefs VALUES(1,?)", raw); err != nil {
 			t.Fatal(err)
 		}
 		a.initSystem()
+		if currentPolicy().search != time.Duration(n)*time.Minute || currentPolicy().preview != time.Duration(n)*time.Minute || limits["YouTube"].spacing() != 7*time.Second {
+			t.Fatal(currentPolicy())
+		}
 		if youtubeDelay(a.sys.Pref.Sources["YouTube"].YouTubeDelay) != time.Duration(n)*time.Second {
 			t.Fatal(n)
 		}
