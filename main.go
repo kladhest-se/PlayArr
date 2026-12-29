@@ -956,7 +956,17 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 				}
 			}
 		}
-		partial := filepath.Join(folder, "."+rand.Text()+".part")
+		workDir := folder
+		if !video.Replacing {
+			video.staged = a.arr.stagePath(filepath.Join(folder, name))
+			if video.staged != "" {
+				if err := ensureStage(root); err != nil {
+					return err
+				}
+				workDir = arrStageDir
+			}
+		}
+		partial := filepath.Join(workDir, "."+rand.Text()+".part")
 		dest, e := root.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 		if e != nil {
 			return e
@@ -987,7 +997,7 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 			}
 			folder = filepath.Dir(filepath.Join(folder, video.LocalPath))
 			name = filepath.Base(video.LocalPath)
-		} else if video.staged = a.arr.stagePath(filepath.Join(folder, name)); video.staged != "" {
+		} else if video.staged != "" {
 			if e := root.Link(partial, video.staged); e != nil {
 				return e
 			}
@@ -1216,7 +1226,9 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 							a.event("Download", level, message)
 							other := a.links
 							other.Plex = ""
-							go other.notify(Event{kind, c.Title, v.ID, v.Title})
+							if err != nil || selected.staged == "" {
+								go other.notify(Event{kind, c.Title, v.ID, v.Title})
+							}
 							if err == nil && selected.staged == "" {
 								events := []string{"Import"}
 								if selected.Replacing {

@@ -129,6 +129,9 @@ func (c arrConfig) client() (*http.Client, string, error) {
 	transport := &http.Transport{DisableKeepAlives: true, ResponseHeaderTimeout: 2 * time.Minute, TLSHandshakeTimeout: 10 * time.Second, TLSClientConfig: &tls.Config{ServerName: cert.DNSNames[0], RootCAs: pool, MinVersion: tls.VersionTLS13}}
 	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, parts[2], nil
 }
+func localWait() arrResponse {
+	return arrResponse{State: "Waiting", Detail: "No reachable worker · queued locally · automatic retry in 12s"}
+}
 func (c arrConfig) call(ctx context.Context, j arrJob, progress func(arrResponse)) (arrResponse, string, error) {
 	var x arrResponse
 	fail := func(s string) (arrResponse, string, error) { return arrResponse{}, "", errors.New(s) }
@@ -185,11 +188,18 @@ func (c arrConfig) call(ctx context.Context, j arrJob, progress func(arrResponse
 	req.Header.Set("Content-Type", "application/json")
 	r, e := client.Do(req)
 	if e != nil {
+		var certErr *tls.CertificateVerificationError
+		if j.AutoConvert && ctx.Err() == nil && !errors.As(e, &certErr) {
+			return localWait(), "", nil
+		}
 		return fail("Worker unreachable or certificate mismatch")
 	}
 	defer r.Body.Close()
 	if endpoint == "/v2/job" && (r.StatusCode == 404 || r.StatusCode == 403 || r.StatusCode == 405) {
 		return fail("Check BrokkrMedia v2 support, client privileges and source mapping")
+	}
+	if j.AutoConvert && (r.StatusCode == 502 || r.StatusCode == 503 || r.StatusCode == 504 || r.StatusCode == 429) {
+		return localWait(), "", nil
 	}
 	if r.StatusCode != 200 {
 		return fail(fmt.Sprintf("Worker rejected request (HTTP %d)", r.StatusCode))
@@ -379,6 +389,18 @@ func arrVideo(path string) bool {
 	return false
 }
 
+const arrStageDir = ".playarr-transcoding"
+
+func ensureStage(root *os.Root) error {
+	if err := root.Mkdir(arrStageDir, 0755); err != nil && !os.IsExist(err) {
+		return err
+	}
+	if st, err := root.Lstat(arrStageDir); err != nil || !st.IsDir() {
+		return errors.New("Invalid conversion staging directory")
+	}
+	return nil
+}
+
 // Keep new videos out of the visible library until the profile decision and import.
 func (q *arrQueue) stagePath(target string) string {
 	q.Lock()
@@ -386,7 +408,7 @@ func (q *arrQueue) stagePath(target string) string {
 	if !q.automaticEnabled() || !arrVideo(target) {
 		return ""
 	}
-	return filepath.Join(filepath.Dir(target), ".arr-incoming-"+rand.Text()+filepath.Ext(target))
+	return filepath.Join(arrStageDir, ".arr-incoming-"+rand.Text()+filepath.Ext(target))
 }
 
 func (q *arrQueue) enqueueDownload(item arrItem, target string) {
@@ -452,7 +474,7 @@ func (a *App) arrAction(w http.ResponseWriter, req *http.Request, c arrCommand) 
 		for _, name := range []string{"Jellyfin", "Emby"} {
 			rule := a.links.Rules[name]
 			if a.links.destinations()[name] != "" && !rule.Disabled && !rule.SkipDownload {
-				early = append(early, name)
+				after = append(after, name)
 			}
 		}
 
@@ -916,8 +938,7 @@ func (a *App) runRemoteJob(ctx context.Context, job arrJob, pool []arrConfig) {
 	if x.Media == nil && ctx.Err() == nil {
 		// Waiting jobs retry the same server to retain their position in its queue.
 		index := -1
-		availableOnly := job.AutoConvert && job.Rules.AvailableOnly && job.State != "Waiting"
-		if len(pool) == 1 && !availableOnly {
+		if len(pool) == 1 && !job.AutoConvert {
 			index = 0
 		} else if job.State == "Waiting" {
 			for i, c := range pool {
@@ -933,16 +954,13 @@ func (a *App) runRemoteJob(ctx context.Context, job arrJob, pool []arrConfig) {
 			index = routeWorker(pool, poolStatus(ctx, pool, job))
 		}
 		if index < 0 {
-			x = arrResponse{State: "Waiting", Detail: "No reachable worker for this media root"}
-			if availableOnly {
-				x = arrResponse{State: "Skipped", Detail: "No reachable worker · original retained"}
-			}
+			x = localWait()
 		} else if ctx.Err() == nil {
 			cfg = pool[index]
 			job.Worker = cfg.Address
 			update(arrResponse{State: "Checking", Detail: "Submitting to BrokkrMedia"})
 			x, tmp, e = cfg.call(ctx, job, update)
-			if x.State == "Waiting" && x.Detail == "Queue full" {
+			if x.State == "Waiting" && (x.Detail == "Queue full" || x.Detail == localWait().Detail && job.JobID == "") {
 				job.Worker = ""
 			}
 		}
@@ -1175,6 +1193,11 @@ func (a *App) arrInstall(j arrJob, tmp string, x arrResponse) error {
 				}
 				a.syncWorker.dirty.Store(true)
 				a.plexChanged(*c, "Import")
+				if j.Target != "" {
+					other := a.links
+					other.Plex = ""
+					go other.notify(Event{"Download", c.Title, v.ID, v.Title})
+				}
 				return nil
 			})
 		}
