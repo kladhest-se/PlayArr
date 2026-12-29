@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0088"
+const release = "0.1-0089"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -99,6 +99,32 @@ func defaults() Preferences {
 	}
 	return p
 }
+
+// Keep legacy names intact because channels and providers reference them.
+func (p *Preferences) ensureAudioProfile() {
+	for _, x := range p.Profiles {
+		if x.Container == "audio" {
+			return
+		}
+	}
+	name := "Audio only"
+	for p.profile(name).Name != "" {
+		name += " (M4A)"
+	}
+	p.Profiles = append(p.Profiles, Profile{Name: name, Container: "audio"})
+}
+
+func (p Preferences) sameAudioProfiles(next Preferences) bool {
+	for _, pair := range [][2]Preferences{{p, next}, {next, p}} {
+		for _, x := range pair[0].Profiles {
+			if x.Container == "audio" && pair[1].profile(x.Name) != x {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (p Preferences) profile(name string) Profile {
 	if name == "" {
 		name = p.Default
@@ -183,6 +209,7 @@ func (a *App) initSystem() {
 				}
 			}
 			p.upgradeVideoDefaults()
+			p.ensureAudioProfile()
 			a.sys.Pref = p
 		}
 	}
@@ -661,6 +688,10 @@ func (a *App) system(w http.ResponseWriter, r *http.Request) {
 		}
 		a.Lock()
 		defer a.Unlock()
+		if !a.sys.Pref.sameAudioProfiles(q.Pref) {
+			fail("Audio profiles are read-only.")
+			return
+		}
 		for _, c := range a.channels {
 			if q.Pref.profile(c.Profile).Name == "" {
 				fail("Profile in use")

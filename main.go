@@ -460,6 +460,7 @@ func open(config, media string) *App {
 	}
 	a.loadStorage()
 	a.initSystem()
+	a.repairPendingShows()
 	return a
 }
 func (c *Channel) setAddMode(auto bool) error {
@@ -1298,7 +1299,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Arr-Version", "0.1-0088")
+	w.Header().Set("X-Arr-Version", "0.1-0089")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; img-src data: https://yt3.googleusercontent.com https://yt3.ggpht.com https://m.media-amazon.com https://static.tvmaze.com https://i.ytimg.com https://www.svtstatic.se https://imageproxy.a2d.tv https://*.nrk.no https://*.dr.dk https://*.yle.fi https://*.vimeocdn.com https://*.ttvnw.net https://*.jtvnw.net https://*.twitchcdn.net; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	prefs := a.prefs()
@@ -1702,7 +1703,11 @@ func (a *App) command(w http.ResponseWriter, r *http.Request, action string) {
 			if title == "" {
 				title = req.Channel
 			}
-			seed := Channel{ID: req.Channel, Title: title, Source: req.URL, Kind: req.Kind, Folder: "Pending " + key(req.Channel), Profile: req.Profile, Tags: req.Tags, SeasonFolders: req.SeasonFolders, Mode: req.Mode, InitialScan: token, Videos: []Video{}}
+			seed := Channel{ID: req.Channel, Title: title, Source: req.URL, Kind: req.Kind, Profile: req.Profile, Tags: req.Tags, SeasonFolders: req.SeasonFolders, Mode: req.Mode, InitialScan: token, Videos: []Video{}}
+			seed.Folder = a.prefs().folderProposal(seed)
+			if seed.Folder == "" {
+				seed.Folder = req.Channel
+			}
 			if strings.HasPrefix(req.Artwork, "https://") {
 				seed.Art = req.Artwork
 			}

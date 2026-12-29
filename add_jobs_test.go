@@ -111,3 +111,49 @@ func TestRemovedDuringMetadataScan(t *testing.T) {
 		t.Fatal("removed channel recreated")
 	}
 }
+
+func TestPendingShowRepair(t *testing.T) {
+	for _, state := range []string{"missing", "empty", "occupied", "collision", "custom"} {
+		t.Run(state, func(t *testing.T) {
+			a := open(t.TempDir(), t.TempDir())
+			defer a.root.Close()
+			defer a.db.Close()
+			if err := a.configure(a.storage); err != nil {
+				t.Fatal(err)
+			}
+			c := Channel{ID: "svt-test", Title: "Svenska nyheter", Kind: "TV Shows", Folder: "Pending " + key("svt-test")}
+			c.Base = a.storage.destination(c)
+			if state == "custom" {
+				c.Folder = "Pending custom"
+			}
+			if err := os.MkdirAll(c.Base, 0755); err != nil {
+				t.Fatal(err)
+			}
+			src := filepath.Join(c.Base, c.Folder)
+			if state != "missing" {
+				if err := os.Mkdir(src, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if state == "occupied" {
+				if err := os.WriteFile(filepath.Join(src, "episode"), []byte("video"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if state == "collision" {
+				if err := os.Mkdir(filepath.Join(c.Base, c.Title), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a.channels = []Channel{c}
+			a.repairPendingShows()
+			want := c.Folder
+			if state == "missing" || state == "empty" {
+				want = c.Title
+			}
+			if a.channels[0].Folder != want {
+				t.Fatalf("got %s want %s", a.channels[0].Folder, want)
+			}
+		})
+	}
+}

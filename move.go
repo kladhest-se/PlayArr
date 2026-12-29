@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func videoSource(c Channel, v Video) string {
@@ -74,4 +75,59 @@ func (a *App) moveItem(c *Channel, next Channel, base, folder string) error {
 	a.plexChanged(old, "Rename")
 	a.plexChanged(next, "Rename")
 	return nil
+}
+
+// On startup repair only generated placeholders. Never merge folders or move media.
+func (a *App) repairPendingShows() {
+	a.Lock()
+	defer a.Unlock()
+	for i := range a.channels {
+		c := &a.channels[i]
+		if c.Kind != "TV Shows" || c.Single || c.Imported || c.Folder != "Pending "+key(c.ID) || len(c.Bin) > 0 || !a.storage.acceptRoot(*c, c.Base) {
+			continue
+		}
+		folder := a.sys.Pref.folderProposal(*c)
+		if folder == "" || folder == c.ID {
+			continue
+		}
+		busy := false
+		for _, v := range c.Videos {
+			if v.LocalPath != "" || v.Status == "Downloaded" || v.Status == "Queued" || v.Status == "Downloading" || v.Replacing {
+				busy = true
+				break
+			}
+		}
+		for _, other := range a.channels {
+			if other.Base == c.Base && strings.EqualFold(other.Folder, folder) {
+				busy = true
+				break
+			}
+		}
+		if busy {
+			continue
+		}
+		root, err := os.OpenRoot(c.Base)
+		if err != nil {
+			continue
+		}
+		_, dstErr := root.Lstat(folder)
+		info, srcErr := root.Lstat(c.Folder)
+		root.Close()
+		if !os.IsNotExist(dstErr) {
+			continue
+		}
+		if os.IsNotExist(srcErr) {
+			old := c.Folder
+			c.Folder = folder
+			if err := a.writeLibrary(); err != nil {
+				c.Folder = old
+			}
+		} else if srcErr == nil && info.IsDir() {
+			if entries, err := os.ReadDir(filepath.Join(c.Base, c.Folder)); err == nil && len(entries) == 0 {
+				if err := a.moveItem(c, *c, c.Base, folder); err != nil {
+					a.event("Library", "Warning", "Could not correct pending folder for "+c.Title)
+				}
+			}
+		}
+	}
 }

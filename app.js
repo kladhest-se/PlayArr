@@ -362,7 +362,24 @@ function showDrawer(){
 }
 function ask(message){return arrConfirm('Confirm change',message)}
 function error(e){$('notice').dataset.kind='error';$('notice').style.color='';clearTimeout(timer);timer=null;$('notice').textContent=e.message;if(!/database|storage|permission|disk|read.only|in memory only|no space/i.test(e.message))timer=setTimeout(()=>$('notice').textContent='',7000)}
+const metadataRequests=new Map()
 async function api(action,data,signal){
+ const id=action==='refresh'&&data?.Channel
+ if(id){
+  metadataRequests.set(id,(metadataRequests.get(id)||0)+1)
+  paintMetadata(id)
+ }
+ try{return await requestAPI(action,data,signal)}
+ finally{
+  if(id){
+   const left=metadataRequests.get(id)-1
+   if(left)metadataRequests.set(id,left)
+   else metadataRequests.delete(id)
+   paintMetadata(id)
+  }
+ }
+}
+async function requestAPI(action,data,signal){
  const res=await fetch('api/'+action,data?{signal,method:'POST',headers:{'X-PlayArr':'1','Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(res.status===401&&document.documentElement.dataset.accessMode==='protected')location.reload()
  if(!res.ok)throw Error(await res.text())
@@ -1265,7 +1282,7 @@ async function dashboard(key){
  }else if(key==='Profiles'){
  host.innerHTML=group('New downloads','<label>Default quality<select name="Default"></select></label><small>Best available uses the highest available resolution. A limit allows lower resolutions when needed. Individual titles and sources can override this setting.</small>')+
  '<button type="button" data-act="Transcoding">Video conversion rules</button>'+
- '<h3>Profiles</h3><div class="grid profileGrid arrProfiles"></div>'+
+ '<h3>Video profiles</h3><div class="grid profileGrid arrProfiles"></div><h3>Audio</h3><div class="audioProfiles"></div>'+
  '<details class="arrAdvanced"><summary>Episode filename labels</summary><p>Use {quality} in the episode filename to include the measured resolution. These labels only affect file naming.</p>'+
  Object.entries(p.Labels||{}).sort(([a],[b])=>parseInt(a)-parseInt(b)).map(([k,v])=>'<label>'+esc(k)+'<input data-resolution="'+esc(k)+'" value="'+esc(v)+'" placeholder="'+esc(k)+'"></label>').join('')+
  '<button type="button" id="resetLabels">Use plain resolutions</button></details>'
@@ -1274,40 +1291,44 @@ async function dashboard(key){
  $('resetLabels').onclick=()=>{for(const input of host.querySelectorAll('[data-resolution]'))input.value=input.dataset.resolution;submit.disabled=false}
  const draw=()=>{
  defaultField.innerHTML=options(p.Profiles.map(x=>x.Name),p.Default)
- const grid=host.querySelector('.grid');grid.replaceChildren()
+ const grid=host.querySelector('.arrProfiles'),audio=host.querySelector('.audioProfiles')
+ grid.replaceChildren();audio.replaceChildren()
  function edit(i){
  const x={...(p.Profiles[i]||{Container:'mp4',Codec:'h264'})}
  const f=(k,title,t)=>ctl(k,title,x[k],t)
  const heights=arrUI.resolutions(x.Max)
- modal.innerHTML='<h2>Quality profile</h2>'+f('Name','Name')+
- '<label>Output<select name="Container">'+[['mkv','MKV video'],['mp4','MP4 video'],['audio','Audio only (M4A)']].map(([value,label])=>'<option value="'+value+'" '+(x.Container===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ modal.innerHTML='<h2>Video profile</h2>'+f('Name','Name')+
+ '<label>Output<select name="Container">'+[['mkv','MKV video'],['mp4','MP4 video']].map(([value,label])=>'<option value="'+value+'" '+(x.Container===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
  '<label data-video>Maximum resolution<select name="Max">'+heights.map(([n,label])=>'<option value="'+n+'" '+(n===(x.Max||0)?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
  '<details class="arrAdvanced"><summary>Language and subtitles</summary>'+f('Audio','Audio language code')+f('Subs','Subtitle languages, e.g. sv,en')+f('External','Save separate subtitle files','checkbox')+f('AutoSubs','Include automatic subtitles','checkbox')+'<button type="button" id="swedish">Prefer Swedish audio and subtitles</button></details>'+
  '<details class="arrAdvanced" data-video><summary>Video preferences and upgrades</summary>'+f('Min','Minimum height in pixels (0 for any)','number')+f('FPS','Maximum frame rate (0 for any)','number')+f('HDR','Dynamic range',['','SDR','HDR'])+f('Codec','Preferred video codec',['','h264','hevc','av1','vp9'])+'<small>H.264 prefers AVC with AAC for Plex and Apple TV, even at a lower resolution. Clear the codec preference to prioritize resolution.</small>'+f('Notify','Check for higher resolution','checkbox')+f('Improvement','Minimum increase in vertical pixels','number')+f('AutoUpgrade','Replace lower resolution files, including imports','checkbox')+'<small>Requires a higher resolution and the same container. Allow space for a hidden backup beside each original.</small></details>'+
  '<details class="arrAdvanced"><summary>Limits and priorities</summary>'+f('Size','Maximum MiB','number')+f('Rate','Limit KiB/s','number')+f('CodecScore','Video priority','number')+f('AudioScore','Audio priority','number')+'</details><small role="alert"></small><div class="actions">'+button('close','Cancel')+'<button id="applyProfile" class="primary">Apply</button></div>'
- const output=modal.querySelector('[name=Container]')
- output.onchange=()=>modal.querySelectorAll('[data-video]').forEach(el=>el.hidden=output.value==='audio')
- output.onchange()
  if(advanced)modal.querySelectorAll('details').forEach(el=>el.open=true)
  showDrawer()
  $('swedish').onclick=()=>{modal.querySelector('[name=Audio]').value='sv';modal.querySelector('[name=Subs]').value='sv';modal.querySelector('[name=AudioScore]').value=Number(modal.querySelector('[name=CodecScore]').value)+1}
  $('applyProfile').onclick=()=>{readFields(modal,x);x.Max=Number(x.Max)
  const alert=modal.querySelector('[role=alert]')
  if(!x.Name||p.Profiles.some((v,j)=>j!==i&&v.Name===x.Name)){alert.textContent='Enter a unique profile name.';modal.querySelector('input').focus();return}
- if(x.Container==='audio'){x.Min=x.Max=0;x.Notify=x.AutoUpgrade=false}
+
  if(x.Min&&x.Max&&x.Min>x.Max){modal.querySelector('details[data-video]').open=true;alert.textContent='Choose a minimum height within the resolution limit.';return}
  if(p.Profiles[i]?.Name===p.Default)p.Default=x.Name
  for(const k in p.Provider)if(p.Provider[k]===p.Profiles[i]?.Name)p.Provider[k]=x.Name
  p.Profiles[i]=x;submit.disabled=false;modal.close();draw()}
  }
  p.Profiles.forEach((v,i)=>{
+ if(v.Container==='audio'){
+  const row=document.createElement('div')
+  row.innerHTML='<strong>'+esc(v.Name)+'</strong><span>M4A'+(v.Name===p.Default?' · Default':'')+' · Read-only</span>'
+  audio.append(row)
+  return
+ }
  const b=action('',()=>edit(i),grid);b.className='tile'
- const resolution=v.Container==='audio'?'Audio only · M4A':[
+ const resolution=[
  v.Min&&v.Min===v.Max?v.Min+'p':v.Min&&v.Max?v.Min+'–'+v.Max+'p':v.Min?'At least '+v.Min+'p':v.Max?'Up to '+v.Max+'p':'Best available',
  v.Container.toUpperCase()].join(' · ')
  b.innerHTML='<b>'+esc(v.Name)+'</b><small>'+esc(resolution.startsWith(v.Name+' · ')?resolution.slice(v.Name.length+3):resolution)+'</small>'+[v.Name===p.Default&&'Default',v.AutoUpgrade?'Auto upgrade':v.Notify?'Upgrade alerts':'',v.Audio,v.HDR,v.Codec].filter(Boolean).map(t=>'<span class="eventTag">'+esc(t)+'</span>').join('')
  })
- action('＋ Add profile',()=>edit(p.Profiles.length),grid).className='addProfile'
+ action('＋ Add video profile',()=>edit(p.Profiles.length),grid).className='addProfile'
  };draw()
  }else if(key==='General'){
  host.innerHTML=group('Host',field('Name','Instance name')+'<details><summary>Show advanced</summary>'+field('Base','Additional URL base, e.g. /media')+field('Hosts','Allowed hostnames or IPs, comma separated')+field('Feed','Optional HTTPS release feed')+'</details>')+group('Logging and retention',field('Level','Default event filter',['Info','Error'])+field('LogDays','Event retention in days','number')+'<label>Backup interval in days (0 disables)<input type="number" step="any" min="0" max="365" id="backupDays" value="'+(p.Minutes.Backup/1440)+'"></label>'+field('Keep','Backup retention in days','number'))+button('access','Authentication & API')
@@ -1552,7 +1573,7 @@ function render(){
   <div class="hero titleHero" style="background-image:${backdrop}">
    ${cover(c)?'<img class="cover" alt="" src="'+esc(cover(c))+'">':''}
    <small>${esc(service(c))} · ${esc(kind)}</small>
-   <h1>${esc(c.Title)}</h1>${metadataIndicator(c)}
+   <h1>${esc(c.Title)}</h1>${metadataSlot(c)}
    ${c.Kind==='Movies'?movieHeader(c):''}
    <div class="titleActions">${desk.playLink(c,true)}${monitor}
     ${downloadMeter(c)}
@@ -2679,8 +2700,19 @@ try{
  for(const k of Object.keys(sessionStorage))if(k.startsWith('playarr.scan.'))watchLibraryAdd(k.split('.').pop(),sessionStorage.getItem(k))
 }catch{}
 
+function metadataSlot(c){
+ return '<div data-metadata-id="'+esc(c.ID)+'">'+metadataIndicator(c)+'</div>'
+}
 function metadataIndicator(c){
- if(!c.InitialScan)return ''
- if(c.InitialScan==='failed')return '<span role="status" style="color:#ffada6">Refresh failed · Retry with Refresh</span>'
- return '<span role="status" style="display:flex;align-items:center;gap:6px;color:#58daed;font-size:13px"><progress style="width:28px;accent-color:currentColor"></progress>Refreshing metadata…</span>'
+ if(!metadataRequests.has(c.ID)){
+  if(!c.InitialScan)return ''
+  if(c.InitialScan==='failed')return '<span role="status" style="color:#ffada6">Refresh failed · Retry with Refresh</span>'
+ }
+ return '<span class="metadataBusy" role="status">Refreshing metadata…</span>'
+}
+function paintMetadata(id){
+ const c=channels.find(x=>x.ID===id)
+ for(const slot of document.querySelectorAll('[data-metadata-id]')){
+  if(slot.dataset.metadataId===id)slot.innerHTML=c?metadataIndicator(c):''
+ }
 }
