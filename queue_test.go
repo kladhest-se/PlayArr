@@ -92,3 +92,14 @@ printf video > "$4.$2"
 		}
 	}
 }
+
+func TestRetryClearsPreviousError(t *testing.T) {
+	a := open(t.TempDir(), t.TempDir())
+	defer a.db.Close()
+	defer a.root.Close()
+	a.storage.Ready = true
+	a.channels = []Channel{{ID: "c", Videos: []Video{{ID: "one", Status: "Queued", Error: ytWait}}}}
+	if a.claimDownload() == nil || a.channels[0].Videos[0].Error != "" {
+		t.Fatal("stale error on active download")
+	}
+}

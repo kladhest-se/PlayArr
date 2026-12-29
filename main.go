@@ -1126,6 +1126,7 @@ func (a *App) claimDownload() func() {
 		return nil
 	}
 	before := *pick
+	pick.Error = ""
 	pick.Stage = "Downloading"
 	pick.NextTry = 0
 	pick.Rank = 0
