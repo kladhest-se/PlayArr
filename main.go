@@ -109,6 +109,7 @@ type Channel struct {
 	Videos                  []Video
 }
 type App struct {
+	ytGate         ytAccess
 	youtubeLast    time.Time
 	arr            arrQueue
 	playbackCache  videoCache
@@ -806,6 +807,11 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 	if e != nil {
 		return e
 	}
+	cleanup, sessionErr := ytAttach(cmd, a.config, link)
+	if sessionErr != nil {
+		return sessionErr
+	}
+	defer cleanup()
 	cmd.Dir = tmp
 	out, e := cmd.StdoutPipe()
 	if e != nil {
@@ -868,6 +874,9 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 	a.Unlock()
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if e != nil && strings.HasPrefix(link, ytPrefix) && ytChallenge(signal.tail+" "+last) {
+		return ytBlocked
 	}
 	if signal.limited {
 		limit.response(429, "")
@@ -1084,6 +1093,9 @@ func (a *App) claimDownload() func() {
 				continue
 			}
 			source := videoSource(c, *v)
+			if source == "YouTube" && a.ytGate.paused() {
+				continue
+			}
 			if source == "YouTube" && youtubeDelay(p.Sources[source].YouTubeDelay) > 0 && (running[source] > 0 || now.Before(a.youtubeLast.Add(youtubeDelay(p.Sources[source].YouTubeDelay)))) {
 				continue
 			}
@@ -1156,6 +1168,14 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 								return
 							}
 							rule := a.sys.Pref.Sources[videoSource(c, *v)]
+							if errors.Is(err, ytBlocked) || errors.Is(err, ytInvalid) {
+								a.ytGate.hold(a.config, v.ID)
+								v.Status = "Queued"
+								v.Progress = 0
+								v.Error = err.Error()
+								a.save()
+								return
+							}
 							if err != nil && !errors.Is(err, cooling) && v.Attempts < rule.Retries && !selected.Replacing && selected.Stage == "Downloading" {
 								v.Attempts++
 								v.NextTry = time.Now().Add(time.Duration(max(1, rule.RetryMinutes)) * time.Minute).Unix()
@@ -1310,6 +1330,15 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Sign in", 401)
 			return
 		}
+	}
+	if r.URL.Path == "/api/youtubeStatus" || r.URL.Path == "/api/youtubeTest" {
+		if r.Method != "POST" || r.Header.Get("X-PlayArr") != "1" {
+			http.Error(w, "Invalid request", 403)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(a.ytGate.status(r.Context(), a.config, r.URL.Path == "/api/youtubeTest"))
+		return
 	}
 	if r.URL.Path == "/api/transcoder" {
 		var c arrCommand
@@ -1708,6 +1737,7 @@ func main() {
 	if !a.loginDisabled && a.account == nil && len(a.password) == 0 {
 		log.Fatal("Set a nonempty PLAYARR_PASSWORD")
 	}
+	a.ytGate.restore(a.config)
 	a.startArr(a.config)
 	if e := a.loadConnections(); e != nil {
 		log.Fatal(e)

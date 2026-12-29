@@ -96,6 +96,8 @@ func (a *App) liveJobs() []liveJob {
 					j.Waiting = "Finish storage setup"
 				case p.Disabled[source]:
 					j.Waiting = source + " disabled"
+				case source == "YouTube" && a.ytGate.paused():
+					j.Waiting = ytWait
 				case v.NextTry > now.Unix():
 					j.Waiting = "Retry scheduled"
 				case !rule.allowedAt(now):
