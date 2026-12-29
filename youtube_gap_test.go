@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,6 +29,16 @@ func TestYoutubeScheduler(t *testing.T) {
 	a.sys.Pref.Sources = map[string]SourceRule{"YouTube": {Parallel: 3}}
 	a.channels = []Channel{{ID: "creator", Videos: []Video{{ID: "a", Status: "Queued"}, {ID: "b", Status: "Queued"}, {ID: "c", URL: svt + "/video/c", Status: "Queued"}}}}
 	a.youtubeLast = time.Now().Add(-time.Second)
+	a.channels[0].Videos[1].Rank = 2
+	jobs := a.liveJobs()
+	if jobs[0].Waiting != "Waiting in line" || !strings.HasPrefix(jobs[1].Waiting, "YouTube cooldown ·") {
+		t.Fatal(jobs)
+	}
+	a.channels[0].Videos[1].Hold = true
+	if !strings.HasPrefix(a.liveJobs()[0].Waiting, "YouTube cooldown ·") {
+		t.Fatal("paused item kept cooldown")
+	}
+	a.channels[0].Videos[1].Hold = false
 	if a.claimDownload() == nil || a.channels[0].Videos[2].Status != "Downloading" || a.claimDownload() != nil {
 		t.Fatal("cooldown must only block YouTube")
 	}

@@ -73,6 +73,10 @@ func (a *App) liveJobs() []liveJob {
 	if z, e := time.LoadLocation(p.Zone); e == nil {
 		now = now.In(z)
 	}
+	var nextYT *Video
+	if now.Before(a.youtubeLast.Add(youtubeDelay(p.Sources["YouTube"].YouTubeDelay))) {
+		_, nextYT = a.pickDownload(true)
+	}
 	running := map[string]int{}
 	for _, c := range a.channels {
 		for i := range c.Videos {
@@ -110,7 +114,11 @@ func (a *App) liveJobs() []liveJob {
 				case now.Before(videoLimit(*v).paused()):
 					j.Waiting = source + " cooldown"
 				case source == "YouTube" && now.Before(a.youtubeLast.Add(youtubeDelay(rule.YouTubeDelay))):
-					j.Waiting = youtubeWait(a.youtubeLast.Add(youtubeDelay(rule.YouTubeDelay)), now)
+					if v == nextYT {
+						j.Waiting = youtubeWait(a.youtubeLast.Add(youtubeDelay(rule.YouTubeDelay)), now)
+					} else {
+						j.Waiting = "Waiting in line"
+					}
 				case source == "YouTube" && youtubeDelay(rule.YouTubeDelay) > 0 && running[source] > 0:
 					j.Waiting = "Waiting for current YouTube download"
 				case running[source] >= max(1, rule.Parallel):

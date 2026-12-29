@@ -800,7 +800,7 @@ function expiryHint(date){
 function row(c,v){
  const action=playButton(v)+queueButtons(v)+(v.Status==='Queued'&&view!=='Queue'?button('cancel','Cancel'):v.Status==='Failed'?button('queue','Retry'):v.Status==='Available'?button('queue','↓ Download'):'')
  const duration=v.Duration?Math.floor(v.Duration/60)+':'+String(Math.floor(v.Duration%60)).padStart(2,'0'):''
- return '<div class="row" data-c="'+c.ID+'" data-v="'+v.ID+'">'+desk.rowArt(c,v,(v.Thumb?'<img loading="lazy" alt="" src="'+esc(v.Thumb)+'">':v.URL?'<div class="provider">'+service({Source:v.URL})+'</div>':'<img loading="lazy" alt="" src="'+image(v)+'">'))+'<div class="grow"><button class="videoTitle" data-act="videoDetails">'+episodeLabel(v)+esc(v.Title)+'</button><br><small>'+[channel===c.ID?'':esc(c.Title),v.URL&&v.Thumb&&view!=='Queue'?service({Source:v.URL}):'',v.AirDate?'<span class="airDate">Aired '+esc(v.AirDate)+'</span>':'',desk.tags([duration,v.Height?v.Height+'p':'',v.Technical,rowSize(v)]),esc(queueInfo(v)),v.Upgrade>v.Height?v.Upgrade+'p upgrade available':'',v.Expires?expiryHint(v.Expires):''].filter(Boolean).join(' · ')+'</small>'+(v.Summary&&view!=='Queue'?'<p class="muted rowSummary">'+desk.rich(v.Summary)+'</p>':'')+(view==='Queue'||v.Error?desk.tech(v,c):'')+(v.Error?'<p class="danger">'+esc(v.Error)+'</p><small>'+errorAdvice(v)+'</small>':'')+'</div><div class="state '+(v.Hold?'Paused':v.Status)+'">'+(v.Hold?'Paused':v.Status==='Downloading'?(v.Progress>0?Math.floor(v.Progress)+'%<progress aria-label="Download progress" max="100" value="'+v.Progress+'"></progress>':'Downloading<progress aria-label="Downloading"></progress>'):displayStatus(v))+'<span class="playState">'+playState(c,v)+'</span></div>'+(view==='Queue'?'<div class="jobControls">'+action+'</div>':action)+'</div>'
+ return '<div class="row" data-c="'+c.ID+'" data-v="'+v.ID+'">'+desk.rowArt(c,v,(v.Thumb?'<img loading="lazy" alt="" src="'+esc(v.Thumb)+'">':v.URL?'<div class="provider">'+service({Source:v.URL})+'</div>':'<img loading="lazy" alt="" src="'+image(v)+'">'))+'<div class="grow"><button class="videoTitle" data-act="videoDetails">'+episodeLabel(v)+esc(v.Title)+'</button><br><small>'+[channel===c.ID?'':esc(c.Title),v.URL&&v.Thumb&&view!=='Queue'?service({Source:v.URL}):'',v.AirDate?'<span class="airDate">Aired '+esc(v.AirDate)+'</span>':'',desk.tags([duration,v.Height?v.Height+'p':'',v.Technical,rowSize(v)]),esc(queueInfo(v)),v.Upgrade>v.Height?v.Upgrade+'p upgrade available':'',v.Expires?expiryHint(v.Expires):''].filter(Boolean).join(' · ')+'</small>'+(v.Summary&&view!=='Queue'?'<p class="muted rowSummary">'+desk.rich(v.Summary)+'</p>':'')+(view!=='Queue'&&v.Error?desk.tech(v,c):'')+(v.Error?'<p class="danger">'+esc(v.Error)+'</p><small>'+errorAdvice(v)+'</small>':'')+'</div><div class="state '+(v.Hold?'Paused':v.Status)+'">'+(v.Hold?'Paused':v.Status==='Downloading'?(v.Progress>0?Math.floor(v.Progress)+'%<progress aria-label="Download progress" max="100" value="'+v.Progress+'"></progress>':'Downloading<progress aria-label="Downloading"></progress>'):displayStatus(v))+'<span class="playState">'+playState(c,v)+'</span></div>'+(view==='Queue'?'<div class="jobControls">'+action+'</div>':action)+'</div>'
 }
 const configPages=['Profiles','General','Downloads','Providers','Metadata','Tags','UI']
 const systemPages=['Status','Recycle Bin','Tasks','Backups','Updates','Events','Logs']
@@ -1024,8 +1024,8 @@ function collection(pairs){
  const metrics=[['Titles',titles.length],['Monitored',titles.filter(c=>c.Monitor).length],['Videos',videos.length],['Downloaded',done.length],['Available',videos.filter(v=>v.Status==='Available').length],['Known file size',done.some(v=>v.Bytes)?bytes(done.reduce((n,v)=>n+(v.Bytes||0),0)):'—']]
  if(!titles.length)body=collectionEmpty(view)
  else{
-  const sections=[['Media type',titles.map(c=>c.Kind==='Creators'||!c.Kind?'Content Creators':c.Kind)],['Sources',titles.map(service)],['Video status',videos.map(v=>v.Status)],['Quality profiles',titles.map(c=>c.Profile||'Default')],['Downloaded resolution',done.map(v=>v.Height?v.Height+'p':'Unknown')]]
-  body='<div class="libraryStats"><div class="statTotals">'+metrics.map(([k,n])=>'<div><small>'+k+'</small><strong>'+esc(n.toLocaleString())+'</strong></div>').join('')+'</div><div class="statGroups">'
+  const sections=[['Media type',titles.map(c=>c.Kind==='Creators'||!c.Kind?'Content Creators':c.Kind)],['Sources',titles.map(service)],['Quality profiles',titles.map(c=>c.Profile||'Default')],['Downloaded resolution',done.map(v=>v.Height?v.Height+'p':'Unknown')]]
+  body='<div class="libraryStats"><div class="statTotals">'+metrics.map(([k,n])=>'<div><small>'+k+'</small><strong>'+esc(n.toLocaleString())+'</strong></div>').join('')+'</div>'+arrUI.insights(titles.flatMap(c=>c.Videos.map(v=>({c,v}))),false)+'<div class="statGroups">'
   for(const [title,values] of sections){
    const counts=new Map()
    for(const v of values)counts.set(v,(counts.get(v)||0)+1)
@@ -1486,7 +1486,7 @@ function libraryPage(list,empty){
   select('View',['Table','Grid','Posters','Overview','Shelves'])+select('Options',['Standard','Compact','Show folders'])+desk.posterControl()+'</div></details>'
  const manage=rows.length?'<details class="moreActions manageMenu"><summary aria-label="Library actions" title="Library actions">•••</summary><div>'+
   button('batch','Bulk edit')+button('allNames','Rename preview')+'</div></details>':''
- const bar='<div class="bar libbar">'+headingHTML+add+'<button type="button" data-review>Review</button><div class="libraryControls">'+
+ const bar='<div class="bar libbar">'+headingHTML+add+'<div class="libraryControls">'+
   select('Sort',Object.keys(sorts))+display+desk.filters([p.Filter,p.Provider],select('Filter',Object.keys(filters))+select('Provider',['All',...serviceNames]))+manage+'</div></div>'+tabs+
   (list.length>12||libraryLetter?desk.alphabet(list,libraryLetter):'')
  if(!rows.length)return bar+'<div class="empty"><h2>No matching titles</h2>'+button('resetLibrary','Clear filters')+'</div>'
@@ -1590,7 +1590,7 @@ function render(){
  body=libraryPage(filtered,!library.length)
  }else{
  const list=pairs.filter(([c,v])=>pages[view](v))
- body='<div class="bar"><h2>'+view+'</h2>'+relatedPages()+'</div><div class="body">'+(view==='Queue'||view==='Failed'?'<div class="hubQueue">'+(view==='Queue'?'<button data-queue-clock>Pause new downloads until…</button>':'')+(pairs.some(([,v])=>v.Status==='Failed')?'<button data-retry-failed>Retry all failed</button>':'')+'</div>':'')+(view==='Queue'&&list.length?'<div class="actions">'+button('pauseJobs','Pause all')+button('resumeJobs','Resume all')+'</div><div data-total-rate>'+desk.total()+'</div>':'')+(list.length?view==='Completed'||view==='Failed'?activityTable(list):downloadQueues(list):'<div class="empty">'+($('search').value?'No matching videos':view==='Queue'?'Queue is empty':view==='Failed'?'No failed downloads':'No completed downloads yet')+'<p>'+button('Library','Browse library')+'</p></div>')+'</div>'
+ body='<div class="bar"><h2>'+view+'</h2>'+relatedPages()+'</div><div class="body">'+(view==='Queue'||view==='Failed'?'<div class="hubQueue">'+(view==='Queue'?'<button data-queue-clock>Pause new downloads until…</button>'+(list.some(([,v])=>!v.Hold)?button('pauseJobs','Pause all'):'')+(list.some(([,v])=>v.Hold||v.Status==='Paused')?button('resumeJobs','Resume all'):''):'')+(pairs.some(([,v])=>v.Status==='Failed')?'<button data-retry-failed>Retry all failed</button>':'')+'</div>':'')+(view==='Queue'&&list.length?'<div data-total-rate>'+desk.total()+'</div>':'')+(list.length?view==='Completed'||view==='Failed'?activityTable(list):downloadQueues(list):'<div class="empty">'+($('search').value?'No matching videos':view==='Queue'?'Queue is empty':view==='Failed'?'No failed downloads':'No completed downloads yet')+'<p>'+button('Library','Browse library')+'</p></div>')+'</div>'
  }
  const showPath=main.querySelector('.titleFolder[open]')&&main.querySelector('[data-item-view]')?.dataset.itemView===channel
  const prior=$('mediaQuery')
@@ -1600,7 +1600,7 @@ function render(){
  if(view==='Library'&&!c)desk.showSelection()
  if(view==='Queue')for(const row of $('main').querySelectorAll('.row[data-v]')){
   const link=document.createElement('button')
-  link.type='button';link.className='arrTraceLink';link.textContent='View progress ›'
+  link.type='button';link.className='arrTraceLink';link.textContent='Details ›'
   link.onclick=e=>{e.stopPropagation();arrUI.jobProgress(false,row.dataset.c,row.dataset.v)}
   row.querySelector('.grow')?.append(link)
   row.addEventListener('click',e=>{

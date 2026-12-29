@@ -1072,65 +1072,8 @@ func (a *App) claimDownload() func() {
 	if !a.storage.Ready {
 		return nil
 	}
-	running := map[string]int{}
-	inFlight := map[[2]string]bool{}
-	for _, c := range a.channels {
-		for i := range c.Videos {
-			if v := &c.Videos[i]; v.Status == "Downloading" {
-				if v.URL != "" || videoID.MatchString(v.ID) {
-					inFlight[[2]string{v.ID, v.URL}] = true
-				}
-				running[videoSource(c, *v)]++
-			}
-		}
-	}
 	temp := a.storage.Temp
-	var item Channel
-	var pick *Video
-	now := time.Now()
-	if z, e := time.LoadLocation(a.sys.Pref.Zone); e == nil {
-		now = now.In(z)
-	}
-	for _, c := range a.channels {
-		for i := range c.Videos {
-			v := &c.Videos[i]
-			p := a.sys.Pref
-			if v.Status != "Queued" {
-				continue
-			}
-			if inFlight[[2]string{v.ID, v.URL}] {
-				continue
-			}
-			source := videoSource(c, *v)
-			if source == "YouTube" && a.ytGate.paused() {
-				continue
-			}
-			if source == "YouTube" && youtubeDelay(p.Sources[source].YouTubeDelay) > 0 && (running[source] > 0 || now.Before(a.youtubeLast.Add(youtubeDelay(p.Sources[source].YouTubeDelay)))) {
-				continue
-			}
-			if v.Hold || v.NextTry > now.Unix() || !p.Sources[source].allowedAt(now) || running[source] >= max(1, p.Sources[source].Parallel) || p.Disabled[source] || now.Before(videoLimit(*v).paused()) {
-				continue
-			}
-			better := pick == nil
-			if pick != nil {
-				urgent, previous := p.urgent(*v, now), p.urgent(*pick, now)
-				switch {
-				case v.Rank != pick.Rank:
-					better = v.Rank > pick.Rank
-				case urgent != previous:
-					better = urgent
-				case urgent && v.Expires != pick.Expires:
-					better = v.Expires < pick.Expires
-				default:
-					better = p.priority(c, *v) < p.priority(item, *pick)
-				}
-			}
-			if better {
-				pick = v
-				item = c
-			}
-		}
-	}
+	item, pick := a.pickDownload(false)
 	if pick == nil {
 		return nil
 	}
@@ -1299,7 +1242,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Arr-Version", "0.1-0089")
+	w.Header().Set("X-Arr-Version", "0.1-0090")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; img-src data: https://yt3.googleusercontent.com https://yt3.ggpht.com https://m.media-amazon.com https://static.tvmaze.com https://i.ytimg.com https://www.svtstatic.se https://imageproxy.a2d.tv https://*.nrk.no https://*.dr.dk https://*.yle.fi https://*.vimeocdn.com https://*.ttvnw.net https://*.jtvnw.net https://*.twitchcdn.net; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	prefs := a.prefs()
@@ -1813,4 +1756,71 @@ func main() {
 	}
 	log.Print("PlayArr listening on ", server.Addr)
 	log.Fatal(server.ListenAndServe())
+}
+
+// Caller holds the library lock. Preview skips only the inter-download delay.
+func (a *App) pickDownload(preview bool) (Channel, *Video) {
+	running := map[string]int{}
+	inFlight := map[[2]string]bool{}
+	for _, c := range a.channels {
+		for i := range c.Videos {
+			if v := &c.Videos[i]; v.Status == "Downloading" {
+				if v.URL != "" || videoID.MatchString(v.ID) {
+					inFlight[[2]string{v.ID, v.URL}] = true
+				}
+				running[videoSource(c, *v)]++
+			}
+		}
+	}
+
+	var item Channel
+	var pick *Video
+	now := time.Now()
+	if z, e := time.LoadLocation(a.sys.Pref.Zone); e == nil {
+		now = now.In(z)
+	}
+	for _, c := range a.channels {
+		for i := range c.Videos {
+			v := &c.Videos[i]
+			p := a.sys.Pref
+			if v.Status != "Queued" {
+				continue
+			}
+			if inFlight[[2]string{v.ID, v.URL}] {
+				continue
+			}
+			source := videoSource(c, *v)
+			if preview && source != "YouTube" {
+				continue
+			}
+			if source == "YouTube" && a.ytGate.paused() {
+				continue
+			}
+			if source == "YouTube" && youtubeDelay(p.Sources[source].YouTubeDelay) > 0 && (running[source] > 0 || !preview && now.Before(a.youtubeLast.Add(youtubeDelay(p.Sources[source].YouTubeDelay)))) {
+				continue
+			}
+			if v.Hold || v.NextTry > now.Unix() || !p.Sources[source].allowedAt(now) || running[source] >= max(1, p.Sources[source].Parallel) || p.Disabled[source] || now.Before(videoLimit(*v).paused()) {
+				continue
+			}
+			better := pick == nil
+			if pick != nil {
+				urgent, previous := p.urgent(*v, now), p.urgent(*pick, now)
+				switch {
+				case v.Rank != pick.Rank:
+					better = v.Rank > pick.Rank
+				case urgent != previous:
+					better = urgent
+				case urgent && v.Expires != pick.Expires:
+					better = v.Expires < pick.Expires
+				default:
+					better = p.priority(c, *v) < p.priority(item, *pick)
+				}
+			}
+			if better {
+				pick = v
+				item = c
+			}
+		}
+	}
+	return item, pick
 }

@@ -506,9 +506,6 @@ const desk=(()=>{
   host.prepend(bar)
  }
  const updateDock=libraryDock({pod,read})
- root.addEventListener('click',e=>{
-  if(e.target.closest('[data-review]'))libraryReview({pod,source,tracks,drawer,read,write,played,position,artwork})
- })
  const hub=libraryHub({pod,root,drawer,source,tracks,read,write})
  function transition(){
   hub.schedule()
@@ -656,6 +653,7 @@ const desk=(()=>{
   if(!all.length)return '<p class="muted">No active downloads</p>'
   const bytes=all.reduce((a,j)=>a+j.done,0),max=all.reduce((a,j)=>a+j.size,0)
   const known=max>0&&all.every(j=>j.size>0)
+  if(view==='Queue'&&!known)return ''
   const pct=known?Math.min(100,100*bytes/max):0
   return `<div class="totalLine"><b>${all.length} in queue</b><progress aria-label="Combined progress" max="100" ${known?'value="'+pct+'"':''}></progress><span>${known?pct.toFixed(1)+'%':'Size pending'}${lastSpeed?' · '+fmt(lastSpeed):''}</span></div>${spark()}`
  }
