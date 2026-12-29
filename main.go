@@ -229,6 +229,7 @@ func preview(ctx context.Context, s string, full bool) (Channel, error) {
 func decodeUploads(raw []byte, list string) (Channel, error) {
 	var c Channel
 	var d struct {
+		Description string
 		Playlist    string "json:\"id\""
 		Title       string
 		Subscribers int64 `json:"channel_follower_count"`
@@ -236,6 +237,7 @@ func decodeUploads(raw []byte, list string) (Channel, error) {
 		ID          string `json:"channel_id"`
 		Channel     string
 		Entries     []struct {
+			Description  string
 			Timestamp    int64
 			ID, Title    string
 			Duration     float64
@@ -246,9 +248,13 @@ func decodeUploads(raw []byte, list string) (Channel, error) {
 	if json.Unmarshal(raw, &d) != nil || list == "" && !channelID.MatchString(d.ID) {
 		return c, errors.New("No channel metadata")
 	}
+	c.Overview = d.Description
 	c.ID = d.ID
 	c.Subscribers = d.Subscribers
 	for _, t := range d.Thumbnails {
+		if strings.HasPrefix(t.URL, "//") {
+			t.URL = "https:" + t.URL
+		}
 		if strings.HasPrefix(t.URL, "https://yt3.googleusercontent.com/") || strings.HasPrefix(t.URL, "https://yt3.ggpht.com/") {
 			if strings.Contains(t.ID, "banner") {
 				c.Art = t.URL
@@ -288,7 +294,7 @@ func decodeUploads(raw []byte, list string) (Channel, error) {
 		if list != "" && c.Art == "" {
 			c.Art = "https://i.ytimg.com/vi/" + v.ID + "/hqdefault.jpg"
 		}
-		c.Videos = append(c.Videos, Video{AirDate: date, ID: v.ID, Title: v.Title, Duration: v.Duration, Status: "Available"})
+		c.Videos = append(c.Videos, Video{Summary: v.Description, AirDate: date, ID: v.ID, Title: v.Title, Duration: v.Duration, Status: "Available"})
 	}
 	if len(c.Videos) == 0 {
 		return c, errors.New("No public uploads found")
@@ -1711,6 +1717,7 @@ func main() {
 	if os.Getenv("PLAYARR_DSM") == "1" {
 		startVideoTools(a.config)
 	}
+	go a.exportPlex()
 	a.startArr(a.config)
 	if e := a.loadConnections(); e != nil {
 		log.Fatal(e)
