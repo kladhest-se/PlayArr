@@ -1285,7 +1285,7 @@ async function dashboard(key){
  }else if(key==='Profiles'){
  host.innerHTML=group('New downloads','<label>Default quality<select name="Default"></select></label><small>Best available uses the highest available resolution. A limit allows lower resolutions when needed. Individual titles and sources can override this setting.</small>')+
  '<button type="button" data-act="Transcoding">Video conversion rules</button>'+
- '<h3>Video profiles</h3><div class="grid profileGrid arrProfiles"></div><h3>Audio</h3><div class="audioProfiles"></div>'+
+ '<h3>Video profiles</h3><div class="grid profileGrid arrProfiles"></div>'+
  '<details class="arrAdvanced"><summary>Episode filename labels</summary><p>Use {quality} in the episode filename to include the measured resolution. These labels only affect file naming.</p>'+
  Object.entries(p.Labels||{}).sort(([a],[b])=>parseInt(a)-parseInt(b)).map(([k,v])=>'<label>'+esc(k)+'<input data-resolution="'+esc(k)+'" value="'+esc(v)+'" placeholder="'+esc(k)+'"></label>').join('')+
  '<button type="button" id="resetLabels">Use plain resolutions</button></details>'
@@ -1294,8 +1294,8 @@ async function dashboard(key){
  $('resetLabels').onclick=()=>{for(const input of host.querySelectorAll('[data-resolution]'))input.value=input.dataset.resolution;submit.disabled=false}
  const draw=()=>{
  defaultField.innerHTML=options(p.Profiles.map(x=>x.Name),p.Default)
- const grid=host.querySelector('.arrProfiles'),audio=host.querySelector('.audioProfiles')
- grid.replaceChildren();audio.replaceChildren()
+ const grid=host.querySelector('.arrProfiles')
+ grid.replaceChildren()
  function edit(i){
  const x={...(p.Profiles[i]||{Container:'mp4',Codec:'h264'})}
  const f=(k,title,t)=>ctl(k,title,x[k],t)
@@ -1319,12 +1319,7 @@ async function dashboard(key){
  p.Profiles[i]=x;submit.disabled=false;modal.close();draw()}
  }
  p.Profiles.forEach((v,i)=>{
- if(v.Container==='audio'){
-  const row=document.createElement('div')
-  row.innerHTML='<strong>'+esc(v.Name)+'</strong><span>M4A'+(v.Name===p.Default?' · Default':'')+' · Read-only</span>'
-  audio.append(row)
-  return
- }
+ if(v.Container==='audio')return
  const b=action('',()=>edit(i),grid);b.className='tile'
  const resolution=[
  v.Min&&v.Min===v.Max?v.Min+'p':v.Min&&v.Max?v.Min+'–'+v.Max+'p':v.Min?'At least '+v.Min+'p':v.Max?'Up to '+v.Max+'p':'Best available',
@@ -1710,7 +1705,7 @@ const systemIcons={'Status': 'M4 4h16v13H4zM2 20h20', 'Recycle Bin': 'M3 6h18M9 
 const settingCards=[
  ...systemPages.map((key,i)=>[key,key,['Health, storage and diagnostics','Recover deleted files','Scheduled jobs and maintenance','Database backups and recovery','Versions and release channels','Recent system activity','Application log messages'][i],systemIcons[key]]),
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
- ['Profiles','Quality','Default quality, video resolution and audio options','M3 5h18v14H3zM7 10v4m3-4v4m-3-2h3M14 10h1a2 2 0 0 1 0 4h-1z'],
+ ['Profiles','Quality','Default quality, video profiles and resolution limits','M3 5h18v14H3zM7 10v4m3-4v4m-3-2h3M14 10h1a2 2 0 0 1 0 4h-1z'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
  ['Transcoding','Remote Transcoding','Remote transcoder connections and priorities','M3 4h18v6H3z M3 14h18v6H3z M6 7h3 M6 17h3'],

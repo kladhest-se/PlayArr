@@ -609,8 +609,6 @@ dialog.arrTrace header h2{margin:0}
 nav button .conversionStatus{display:block;flex-basis:100%;margin-top:3px;font-size:12px;line-height:1.4;font-weight:500;color:var(--ui-accent,#54d7ec);white-space:normal;font-variant-numeric:tabular-nums}
 #sidebar>button[data-view="Queue"]:has(.conversionStatus){flex-wrap:wrap;row-gap:0}
 @media(min-width:761px){.slim nav button .conversionStatus{display:none}}
-.audioProfiles>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--arr-line);border-radius:var(--arr-radius);padding:16px;overflow-wrap:anywhere}
-.audioProfiles span{font-size:14px;color:var(--arr-muted)}
 #modal:has(#applyProfile)>label{display:grid;gap:6px;margin:16px 0}
 #modal:has(#applyProfile)>label :is(input,select){height:42px;width:100%;margin:0;padding:8px 12px;border-radius:7px;box-sizing:border-box}
 #modal:has(#applyProfile) .arrAdvanced{padding:14px 16px;margin:10px 0}
@@ -709,6 +707,7 @@ body dialog.arrConfirm.updateDrawer[open]{padding:0;display:grid;grid-template-r
 .arrConfirm.updateDrawer>p{margin:0;padding:22px;overflow:auto}
 .arrConfirm.updateDrawer>div{padding:16px 22px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--arr-line)}
 
+nav .settingsGroup{margin:12px 0}
 nav .settingsGroup summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:9px 8px;font-size:13px;font-weight:600;list-style:none;border-radius:6px}
 nav .settingsGroup summary::-webkit-details-marker{display:none}
 nav .settingsGroup summary:after{content:'›';font-size:16px;line-height:1}
