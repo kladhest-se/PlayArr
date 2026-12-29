@@ -1242,7 +1242,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Arr-Version", "0.1-0094")
+	w.Header().Set("X-Arr-Version", "0.1-0098")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; img-src data: https://yt3.googleusercontent.com https://yt3.ggpht.com https://m.media-amazon.com https://static.tvmaze.com https://i.ytimg.com https://www.svtstatic.se https://imageproxy.a2d.tv https://*.nrk.no https://*.dr.dk https://*.yle.fi https://*.vimeocdn.com https://*.ttvnw.net https://*.jtvnw.net https://*.twitchcdn.net; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	prefs := a.prefs()
@@ -1702,6 +1702,9 @@ func main() {
 		log.Fatal("Set a nonempty PLAYARR_PASSWORD")
 	}
 	a.ytGate.restore(a.config)
+	if os.Getenv("PLAYARR_DSM") == "1" {
+		startVideoTools(a.config)
+	}
 	a.startArr(a.config)
 	if e := a.loadConnections(); e != nil {
 		log.Fatal(e)
@@ -1743,7 +1746,6 @@ func main() {
 	go a.playbackLoop()
 	go a.tick()
 	if os.Getenv("PLAYARR_DSM") == "1" {
-		a.checkTools("all")
 		go func() {
 			for range time.Tick(time.Hour) {
 				a.checkTools("all")
@@ -1790,6 +1792,9 @@ func (a *App) pickDownload(preview bool) (Channel, *Video) {
 				continue
 			}
 			source := videoSource(c, *v)
+			if videoToolError(source) != nil {
+				continue
+			}
 			if preview && source != "YouTube" {
 				continue
 			}

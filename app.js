@@ -857,8 +857,9 @@ matchMedia('(max-width:760px)').addEventListener('change',()=>showNavigation(fal
 function navigation(pairs){
  $('search').hidden=view==='Settings'
  const subIcons={Playlists:'M3 5h17M3 10h17M3 15h8M15 14l6 4-6 4z','TV Shows':'M2 5h20v13H2zM8 21h8',Movies:'M3 4h18v16H3zM3 10h18M7 4l3 6M14 4l3 6',Creators:'M8 5l11 7-11 7z'}
- const icons={Discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5Z',Home:'M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21',Library:'M3 4v16M8 4v16M13 4l7 16',Calendar:'M3 6h18v15H3zM3 10h18M8 3v5M16 3v5',Statistics:'M3 3v18h18M8 16v-5M13 16V5M18 16V9',Wanted:'M12 3L2 21h20zM12 10v4M12 17v.3',Queue:'M12 3v12M7 10l5 5 5-5M3 15v6h18v-6',History:'M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2',Settings:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5h4v4h-4zM7 15h4v4H7z',Status:'M4 4h16v13H4zM2 20h20',logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'}
- const link=(key,title=key,count=0,selected=view===key)=>button(key,(icons[key]?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>':'')+title+(count?' <b>'+count+'</b>':''),selected?'active':'')
+ const icons={Discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5Z',Home:'M2 11L12 3L22 11M5 10V21H19V10M10 21V14H14V21',Library:'M3 4v16M8 4v16M13 4l7 16',Calendar:'M3 6h18v15H3zM3 10h18M8 3v5M16 3v5',Statistics:'M3 3v18h18M8 16v-5M13 16V5M18 16V9',Wanted:'M12 3L2 21h20zM12 10v4M12 17v.3',Queue:'M12 3v12M7 10l5 5 5-5M3 15v6h18v-6',History:'M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2',Settings:'M4 7h8m4 0h4M4 17h3m4 0h9M12 5h4v4h-4zM7 15h4v4H7z',logout:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5'}
+ for(const [key,,,path] of settingCards)icons[key]=path
+ const link=(key,title=key,count=0,selected=view===key)=>button(key,(icons[key]?sidebarIcon(icons[key]):'')+title+(count?' <b>'+count+'</b>':''),selected?'active':'')
  const settings=['Settings','settings','links','Transcoding','access'].includes(view)||configPages.includes(view)
  const system=systemPages.includes(view),library=['Library','Add'].includes(view)
  $('nav').innerHTML='<button id="fold"></button><small>Media</small>'+link('Home')+link('Discover')+link('Library','Library',0,library&&category==='All')+
@@ -867,7 +868,7 @@ function navigation(pairs){
  '<small>Activity</small>'+link('Queue','Queue',pairs.filter(([,v])=>active(v)).length,['Queue','Direct'].includes(view))+link('History','History',pairs.filter(([,v])=>v.Status==='Failed').length,['History','Completed','Failed'].includes(view))+
  '<hr>'+link('Settings','Settings',warnings,settings||system)+
  (settings||system?'<div class="nested">'+settingGroups.map(([title,keys])=>
-  '<details class="settingsGroup" name="preferences"'+(keys.includes(view)?' open':'')+'><summary>'+title+'</summary>'+
+  '<details class="settingsGroup" name="preferences"'+(keys.includes(view)?' open':'')+'><summary>'+sidebarIcon(groupIcons[title])+title+'</summary>'+
   keys.map(key=>link(key,settingCards.find(c=>c[0]===key)[1])).join('')+'</details>').join('')+'</div>':'')+(document.documentElement.dataset.accessMode==='protected'?link('logout','Sign out'):'')
  for(const b of $('nav').querySelectorAll('[data-act]')){
   if(b.classList.contains('active'))b.setAttribute('aria-current','page')
@@ -1575,7 +1576,7 @@ function render(){
  const monitor=button('monitor',c.Monitor?'Monitoring · '+esc(c.Mode||'Future'):'Set up monitoring')
  body=`<div class="bar titleBar">
    ${button('Library','‹ Library')}<span class="crumb">${esc(kind)} / ${esc(c.Title)}</span>
-   <div class="actions">${button('editItem','Edit')}<button data-act="scan" title="Check local files without refreshing metadata">Scan files</button><button data-act="refresh" aria-label="Refresh and scan" title="Refresh and scan">${desk.svg('refresh')} <span>Refresh &amp; scan</span></button>
+   <div class="actions">${button('editItem','Edit')}${monitor}<button data-act="scan" title="Check local files without refreshing metadata">Scan files</button><button data-act="refresh" aria-label="Refresh and scan" title="Refresh and scan">${desk.svg('refresh')} <span>Refresh &amp; scan</span></button>
     <details class="moreActions"><summary aria-label="Manage title">•••</summary><div>${manage}</div></details>
    </div>
   </div>
@@ -1584,11 +1585,11 @@ function render(){
    <small>${esc(service(c))} · ${esc(kind)}</small>
    <h1>${esc(c.Title)}</h1>${metadataSlot(c)}
    ${c.Kind==='Movies'?movieHeader(c):''}
-   <div class="titleActions">${desk.playLink(c,true)}${monitor}
+   <div class="titleActions">${desk.playLink(c,true)}
     ${downloadMeter(c)}
    </div>
    <details open class="titleFolder"><summary>Library folder</summary>
-    <div class="itemPath"><span>${esc(c.Base+'/'+c.Folder)}</span>${desk.copyButton('Copy path')}</div>
+    <div class="itemPath"><span>${esc(c.Base+'/'+c.Folder)}</span></div>
    </details>
    ${externalLinks(c)}
   </div>
@@ -1694,10 +1695,22 @@ const settingGroups=[
  ['Integrations',['Providers','links']],
  ['System',systemPages]
 ]
+const groupIcons={
+ Application:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ 'Media library':'M2 6h8l2 2h10v12H2z',
+ 'Quality & encoding':'M4 20v-6m0-4V4m8 16V9m0-4V4m8 16v-3m0-4V4M2 10h4v4H2zM10 5h4v4h-4zM18 13h4v4h-4z',
+ Downloads:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+ Integrations:'M9 15l6-6M7 11l-2 2a4 4 0 0 0 6 6l2-2M11 7l2-2a4 4 0 0 1 6 6l-2 2',
+ System:'M3 4h18v16H3zM3 10h18M6 7h1M7 15h3m4 0h3'
+}
+function sidebarIcon(path){
+ return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
+}
+const systemIcons={'Status': 'M4 4h16v13H4zM2 20h20', 'Recycle Bin': 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7', 'Tasks': 'M3 6l2 2 4-5M12 6h9M3 15l2 2 4-5M12 15h9', 'Backups': 'M3 4h18v5H3zM5 9v12h14V9M9 13h6', 'Updates': 'M12 2v12m-5-5 5 5 5-5M3 15v5h18v-5', 'Events': 'M2 12h5l3-9 4 18 3-9h5', 'Logs': 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5'}
 const settingCards=[
- ...systemPages.map((key,i)=>[key,key,['Health, storage and diagnostics','Recover deleted files','Scheduled jobs and maintenance','Database backups and recovery','Versions and release channels','Recent system activity','Application log messages'][i],'M4 4h16v13H4zM2 20h20']),
+ ...systemPages.map((key,i)=>[key,key,['Health, storage and diagnostics','Recover deleted files','Scheduled jobs and maintenance','Database backups and recovery','Versions and release channels','Recent system activity','Application log messages'][i],systemIcons[key]]),
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
- ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
+ ['Profiles','Quality','Default quality, video resolution and audio options','M3 5h18v14H3zM7 10v4m3-4v4m-3-2h3M14 10h1a2 2 0 0 1 0 4h-1z'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
 
  ['Transcoding','Remote Transcoding','Remote transcoder connections and priorities','M3 4h18v6H3z M3 14h18v6H3z M6 7h3 M6 17h3'],
@@ -1884,7 +1897,7 @@ function combinedDiscovery(form,openPanel,closePanel,busy,playlistLink=''){
    <label>Media type<select id="discoverType"><option value="">All media</option><option>TV Shows</option><option>Movies</option><option value="Creators">Content creators</option><option value="Playlists">YouTube playlists</option></select></label>
    <label><input id="discoverVideo" type="checkbox"> Include individual YouTube videos</label>
   </div></details>
-  <div class="recentTerms"></div><div role="status" class="muted"></div><div class="shelves"></div>`
+  <div class="recentTerms"></div><div role="status" class="discoverProgress"></div><div class="shelves"></div>`
  const input=$('url'),source=$('discoverSource'),type=$('discoverType'),videos=$('discoverVideo')
  const recent=form.querySelector('.recentTerms'),status=form.querySelector('[role=status]'),rows=form.querySelector('.shelves')
  const enabled=serviceNames.filter(n=>!linkOnly(n)&&!disabledSources[n]&&!sourceRules[n]?.NoSearch)
@@ -1930,7 +1943,7 @@ function combinedDiscovery(form,openPanel,closePanel,busy,playlistLink=''){
   closePanel();controller?.abort();observer?.disconnect()
   controller=new AbortController()
   const {signal}=controller
-  rows.replaceChildren();status.textContent=''
+  rows.replaceChildren();status.textContent='';status.classList.remove('fetching')
   if(direct){
    const name=service({Source:q})
    if(disabledSources[name]){status.textContent=name+' is disabled in Settings → Services.';return}
@@ -1987,6 +2000,7 @@ function combinedDiscovery(form,openPanel,closePanel,busy,playlistLink=''){
   let pending=jobs.length+personal.length,active=0
   function report(){
    if(signal.aborted)return
+   status.classList.toggle('fetching',pending>0)
    if(!pending||rows.querySelector('.discoveryCard'))rows.querySelector('.arrLoading')?.remove()
    status.textContent=[pending?(q?'Searching…':'Loading picks…'):!rows.querySelector('.discoveryCard')?(excluded?'No new titles found. Matches are already in your library.':'No titles found.'):'',failed.size?'Unavailable: '+[...failed].join(', '):''].filter(Boolean).join(' ')
   }

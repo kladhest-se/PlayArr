@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0094"
+const release = "0.1-0098"
 
 type Profile struct {
 	AutoUpgrade                                  bool
@@ -522,7 +522,9 @@ func (a *App) health() ([]Disk, []string) {
 		}
 	}
 	for _, tool := range []string{"yt-dlp", "svtplay-dl", "ffmpeg", "ffprobe", "deno"} {
-		if _, e := exec.LookPath(tool); e != nil {
+		if state := videoToolStatus(tool); state != "" {
+			issues = append(issues, tool+" · "+state)
+		} else if _, e := exec.LookPath(tool); e != nil {
 			issues = append(issues, tool+" unavailable")
 		}
 	}
@@ -807,6 +809,10 @@ func (a *App) system(w http.ResponseWriter, r *http.Request) {
 		port, _ := savedPort(a.config)
 		tools := map[string]string{}
 		for _, name := range []string{"yt-dlp", "svtplay-dl", "ffmpeg", "ffprobe", "deno"} {
+			if state := videoToolStatus(name); state != "" {
+				tools[name] = state
+				continue
+			}
 			arg := "--version"
 			if strings.HasPrefix(name, "ff") {
 				arg = "-version"

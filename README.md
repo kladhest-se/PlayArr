@@ -19,20 +19,12 @@ Fresh DSM installs offer a username (default `admin`), password and confirmation
 
 The standard package targets `broadwellnk` on DSM 7.4.1-90080 or newer. Install SynoCommunity **FFmpeg 8** (`ffmpeg8`) on the NAS. The standard service account is `sc-playarr`. For an older installation using `PlayArr`, read [DSM account selection](GUIDE.md#dsm-account-selection) before upgrading.
 
-Use macOS or Linux with Git, Go 1.27.5, Python 3, curl, shasum, unzip, tar with xz support and Docker capable of running Linux AMD64 containers. Run the following in a fresh checkout. Skip the first two commands if already at the repository root.
+Use macOS or Linux with Git, Go 1.27.5, Python 3. The first DSM startup downloads missing video tools to private package data. An internet connection to GitHub and PyPI is required.
 
 ```sh
 git clone https://github.com/kladhest-se/PlayArr.git
 cd PlayArr
-set -e
-mkdir -p dist/native
-(cd dist/native && sh ../../synology/fetch-tools.sh)
-sh synology/build-svt.sh dist/native/bin
-```
-
-The fetch script verifies yt-dlp, Deno and a standalone FFmpeg build. The SPK uses DSM’s FFmpeg package. Docker builds the Linux svtplay-dl executable. For subsequent builds you can reuse trusted Linux AMD64 executables named `yt-dlp`, `deno` and `svtplay-dl` in `dist/native/bin/` and start here.
-
-```sh
+mkdir -p dist/native/bin
 set -e
 go test ./...
 for script in synology/scripts/*; do sh -n "$script"; done

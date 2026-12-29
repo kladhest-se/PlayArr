@@ -232,6 +232,11 @@ func (a *App) checkTools(apply string) {
 		var results []toolInfo
 		for _, name := range []string{"svtplay-dl", "yt-dlp"} {
 			t := toolInfo{Name: name, Checked: time.Now()}
+			if status := videoToolStatus(name); status != "" {
+				t.Error = status
+				results = append(results, t)
+				continue
+			}
 			t.Path, _ = exec.LookPath(name)
 			t.Target = filepath.Join(os.Getenv("PLAYARR_CONFIG"), "tools", name)
 			if name == "svtplay-dl" {

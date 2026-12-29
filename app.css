@@ -847,9 +847,9 @@ body.day #main .catalogue article{border-color:#cdd7e3;background:white}
 #main .titleHero{padding:30px 32px 24px;color:#f4f8fc}
 #main .titleHero h1{font-size:clamp(25px,3vw,39px);line-height:1.16;letter-spacing:-.03em;max-width:34ch;margin:8px 0 16px}
 .titleHero>small{font-size:14px;color:#a8e1eb}
-.titleActions,.titleFolder .itemPath{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.titleActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .titleActions button{font-size:14px;min-height:40px}
-#main .titleHero .titleFolder{background:transparent;color:#d4dfeb;max-width:fit-content;margin-top:12px}
+#main .titleHero .titleFolder{background:transparent;color:#d4dfeb;display:flow-root;margin-top:12px}
 #main .titleFolder summary{font-size:13px;font-weight:500;cursor:pointer;padding:4px 0}
 .titleFolder .itemPath{margin-top:5px}
 #main .titleHero a{font-size:14px;color:#9be7f3}
@@ -1043,3 +1043,15 @@ body.day #main .settingsList svg{stroke:#087384}
 .discoveryTrack .discoveryCard:is(:hover,:focus-visible){border-color:var(--ui-accent);color:var(--ui-accent)}
 @media(prefers-reduced-motion:no-preference){.discoveryTrack{scroll-behavior:smooth}}
 #main .catalogue:is(.Grid,.Posters) .libopen>img.creatorArt{aspect-ratio:1;object-fit:contain}
+
+.discoverProgress{margin:16px 0;color:inherit;font-size:.95rem}
+.discoverProgress.fetching::before{content:"";display:inline-block;width:1em;height:1em;margin-right:.65em;vertical-align:-.18em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;color:var(--accent,currentColor)}
+@media(prefers-reduced-motion:no-preference){.discoverProgress.fetching::before{animation:discoverSpin .85s linear infinite}}
+@keyframes discoverSpin{to{transform:rotate(360deg)}}
+
+#main .titleBar{flex-wrap:wrap}
+#main .titleBar>.actions{min-width:0;max-width:100%;flex-wrap:wrap}
+#main .titleFolder .itemPath{white-space:nowrap;overflow-x:auto;max-width:100%;user-select:text}
+@media(max-width:760px){
+ #main .titleBar>.actions{flex-basis:100%;justify-content:flex-start}
+}

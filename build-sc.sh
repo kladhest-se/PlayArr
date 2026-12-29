@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-bins="$(cd "${1:?provide native bin directory}" && pwd)"
 stage=$(mktemp -d)
 mkdir -p "$stage/bin" dist
 cp *.go go.mod go.sum licence.md index.html app.js presentation.js app.css arr-ui.css arr-ui.js "$stage/"
@@ -35,6 +34,5 @@ for p in Path('synology/WIZARD_UIFILES').glob('*_uifile'):
 PY
 go test -tags playarr_sc ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags playarr_sc -o bin/playarr .
-for tool in yt-dlp deno svtplay-dl; do cp "$bins/$tool" bin/; done
 python3 synology/build.py bin "$out"
 echo "$out"

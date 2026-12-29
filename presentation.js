@@ -778,7 +778,7 @@ const desk=(()=>{
  function details(id,items,kind,content){
   const files=tabs.get(id)==='files'
   const [sort,dir]=sorts.get(id)||['',1]
-  const table=`<div class="fileScroll"><table><thead><tr>${['File','Size','Quality'].map(x=>'<th><button data-sort="'+x+'">'+x+(sort===x?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')}</tr></thead><tbody>${items.filter(x=>x.Status==='Downloaded'&&(x.LocalPath||x.File)).map(x=>'<tr><td><span>'+esc(x.LocalPath||x.File)+'</span>'+copyButton('Copy path')+'</td><td>'+esc(bytes(x.Bytes||x.Size||0)||'—')+'</td><td>'+esc([x.Height?x.Height+'p':'',x.Technical||x.Type||x.Ext].filter(Boolean).join(' · ')||'—')+'</td></tr>').join('')||'<tr><td colspan="3">No downloaded files yet.</td></tr>'}</tbody></table></div>`
+  const table=`<div class="fileScroll"><table><thead><tr>${['File','Size','Quality'].map(x=>'<th><button data-sort="'+x+'">'+x+(sort===x?(dir===1?' ↑':' ↓'):'')+'</button></th>').join('')}</tr></thead><tbody>${items.filter(x=>x.Status==='Downloaded'&&(x.LocalPath||x.File)).map(x=>'<tr><td><span>'+esc(x.LocalPath||x.File)+'</span>'+'</td><td>'+esc(bytes(x.Bytes||x.Size||0)||'—')+'</td><td>'+esc([x.Height?x.Height+'p':'',x.Technical||x.Type||x.Ext].filter(Boolean).join(' · ')||'—')+'</td></tr>').join('')||'<tr><td colspan="3">No downloaded files yet.</td></tr>'}</tbody></table></div>`
   const sortMenu=files||items.length<2?'':`<details class="moreActions itemSort">
    <summary>Sort${sort?' · '+sort+(dir===1?' ↑':' ↓'):''}</summary>
    <div>${['Title','Date','Size','Status'].map(key=>`<button data-sort="${key}" aria-pressed="${sort===key}">${key}${sort===key?(dir===1?' ↑':' ↓'):''}</button>`).join('')}

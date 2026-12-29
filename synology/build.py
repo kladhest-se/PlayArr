@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as temp:
             entry.mode=0o755
             entry.size=len(script)
             tar.addfile(entry,io.BytesIO(script))
-        for name in ['playarr','yt-dlp','svtplay-dl','deno']:
+        for name in ['playarr']:
             f=bins/name
             with f.open('rb') as binary:
                 h=binary.read(20)
