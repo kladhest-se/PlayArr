@@ -648,3 +648,58 @@ func TestActivityTracksFinishedJob(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscardStaged(t *testing.T) {
+	base := t.TempDir()
+	a := open(t.TempDir(), base)
+	defer a.db.Close()
+	q := &a.arr
+	q.dir = t.TempDir()
+	stage := filepath.Join(arrStageDir, ".arr-incoming-test.mp4")
+	if err := os.Mkdir(filepath.Join(base, arrStageDir), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{stage, "library.mp4"} {
+		if err := os.WriteFile(filepath.Join(base, name), []byte("original"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, _ := os.Stat(filepath.Join(base, stage))
+	a.channels = []Channel{{ID: "c", Base: base, Videos: []Video{{ID: "ep", Status: "Processing", LocalPath: "library.mp4", LocalRevision: revision(st)}}}}
+	j := arrJob{ID: "job", State: "Failed", Target: "library.mp4", arrItem: arrItem{"c", "ep", "title", base, stage, st.Size(), st.ModTime().UnixNano()}}
+	run := func(job arrJob, code int) {
+		t.Helper()
+		q.Jobs = []arrJob{job}
+		w := httptest.NewRecorder()
+		a.arrAction(w, httptest.NewRequest("POST", "/", nil), arrCommand{Op: "discard", ID: j.ID})
+		if w.Code != code {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+	}
+	bad := j
+	bad.State = "Encoding"
+	run(bad, 400)
+	bad = j
+	bad.Target = ""
+	run(bad, 400)
+	bad = j
+	bad.Modified++
+	run(bad, 400)
+	bad = j
+	bad.Path = "library.mp4"
+	run(bad, 400)
+	if _, err := os.Stat(filepath.Join(base, stage)); err != nil {
+		t.Fatal(err)
+	}
+	run(j, 200)
+	if _, err := os.Stat(filepath.Join(base, stage)); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	v := a.channels[0].Videos[0]
+	if len(q.Jobs) != 0 || v.Status != "Available" || !v.Skipped || v.LocalPath != "" {
+		t.Fatal("discard did not clear staged state")
+	}
+	if b, err := os.ReadFile(filepath.Join(base, "library.mp4")); err != nil || string(b) != "original" {
+		t.Fatal("library changed")
+	}
+}

@@ -197,7 +197,7 @@ func (c arrConfig) call(ctx context.Context, j arrJob, progress func(arrResponse
 	}
 
 	req.Header.Set("X-Transcode-Client", c.clientID())
-	req.Header.Set("X-Arr-Version", "0.1-0082")
+	req.Header.Set("X-Arr-Version", "0.1-0083")
 	if len(j.Title) > 0 && len(j.Title) <= 1024 {
 		req.Header.Set("X-Arr-Title", base64.RawURLEncoding.EncodeToString([]byte(j.Title)))
 	}
@@ -486,6 +486,11 @@ func (a *App) arrAction(w http.ResponseWriter, req *http.Request, c arrCommand) 
 		http.Error(w, "Cannot read BrokkrMedia queue", 503)
 		return
 	}
+	if c.Op == "discard" {
+		// Downloads acquire the library lock before the queue lock.
+		a.Lock()
+		defer a.Unlock()
+	}
 	if c.Op == "routePreview" {
 		var folders, early, after []string
 		a.Lock()
@@ -547,6 +552,12 @@ func (a *App) arrAction(w http.ResponseWriter, req *http.Request, c arrCommand) 
 		q.deadline = time.Now().Add(5 * time.Minute)
 		json.NewEncoder(w).Encode(map[string]string{"Digest": fmt.Sprintf("%x", sha256.Sum256([]byte(q.pending))), "ID": arrName})
 		return
+	case "discard":
+		if err := a.discardStaged(c.ID); err != nil {
+			fail(err.Error())
+			return
+		}
+
 	case "original":
 		var job arrJob
 		for i := range q.Jobs {
@@ -1323,4 +1334,74 @@ func workerRejection(code int, body io.Reader, op, root string) string {
 		return prefix + "Check the source mapping for " + root + " and the file extension."
 	}
 	return prefix + "Access denied. Check the worker and proxy logs."
+}
+
+// Called with both the library and queue locked. Only the server's staged
+// source is disposable. The destination may contain an existing library file.
+func (a *App) discardStaged(id string) error {
+	q := &a.arr
+	for i, j := range q.Jobs {
+		if id == "" || j.ID != id {
+			continue
+		}
+		if j.Target == "" || (j.State != "Failed" && j.State != "Cancelled") || q.active[id] != nil ||
+			filepath.Dir(j.Path) != arrStageDir || filepath.Clean(j.Path) != j.Path || !strings.HasPrefix(filepath.Base(j.Path), ".arr-incoming-") || j.Path == filepath.Clean(j.Target) {
+			return errors.New("Only stopped, failed or cancelled staged downloads can be deleted")
+		}
+		for k, other := range q.Jobs {
+			if k != i && other.Base == j.Base && other.Path == j.Path {
+				return errors.New("Another job uses this file")
+			}
+		}
+		root, err := os.OpenRoot(j.Base)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		dir, err := root.Lstat(arrStageDir)
+		if err != nil || !dir.IsDir() {
+			return errors.New("Staging directory unavailable")
+		}
+		st, err := root.Lstat(j.Path)
+		missing := os.IsNotExist(err)
+		if !missing && (err != nil || !st.Mode().IsRegular() || st.Size() != j.Size || st.ModTime().UnixNano() != j.Modified) {
+			return errors.New("Cannot safely identify the staged download")
+		}
+		for _, ch := range a.channels {
+			if ch.ID != j.Channel || ch.Base != j.Base {
+				continue
+			}
+			for k := range ch.Videos {
+				v := &ch.Videos[k]
+				if v.ID != j.Episode || v.Status != "Processing" || filepath.Join(ch.Folder, v.LocalPath) != j.Target || v.LocalRevision != fmt.Sprintf("%d-%d", j.Modified, j.Size) {
+					continue
+				}
+				old := *v
+				v.Status, v.Skipped, v.Replacing = "Available", true, false
+				v.LocalPath, v.LocalRevision, v.Technical, v.Error = "", "", "", ""
+				v.Bytes, v.Height, v.Finished, v.Attempts, v.NextTry = 0, 0, 0, 0, 0
+				if err := a.save(); err != nil {
+					*v = old
+					return err
+				}
+				if !missing {
+					if err := root.Remove(j.Path); err != nil {
+						*v = old
+						return errors.Join(err, a.save())
+					}
+				}
+				a.syncWorker.dirty.Store(true)
+				q.release(&j, "cancel")
+				q.Jobs = slices.Delete(q.Jobs, i, i+1)
+				return nil
+			}
+		}
+		if missing {
+			q.release(&j, "cancel")
+			q.Jobs = slices.Delete(q.Jobs, i, i+1)
+			return nil
+		}
+		return errors.New("The library record changed. Refresh the queue before deleting")
+	}
+	return errors.New("Job no longer exists")
 }
