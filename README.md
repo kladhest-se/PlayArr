@@ -111,3 +111,8 @@ Enable automatic conversion in Settings → Remote Transcoding after testing the
 ### Automatic conversion rules
 
 Open Settings → Quality → Video conversion rules. Manual leaves downloads alone. When reachable checks the enabled workers before submitting a matching job. A busy server can queue it. If none responds for that media root, the original is kept. Always queue retains the existing automatic workflow with retry for failures. Source codec, minimum height and video re-encoding filters apply to new automatic jobs only. Manual scans still evaluate the full output profile. Audio podcasts are excluded.
+
+
+### Restarting during a remote conversion
+
+With a reconnect-capable BrokkrMedia worker, new conversions survive an app restart. The app reconnects to the assigned worker, including during verification. An interrupted transfer starts again from the verified output. Cancel explicitly stops the remote attempt. Keep the worker running until delivery and import finish. Update the worker first while idle, then update the app.
