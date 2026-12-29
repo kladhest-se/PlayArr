@@ -10,9 +10,9 @@ import (
 // Legacy callers receive the full array. The UI can request only live queue
 // fields until a committed library mutation changes the snapshot version.
 type liveJob struct {
-	Channel, ID, Stage, Waiting string
-	Progress                    float64
-	Transfer                    *TransferSize
+	Channel, ID, Stage, Waiting, DownloadQuality string
+	Progress                                     float64
+	Transfer                                     *TransferSize
 }
 
 func (a *App) serveLibrary(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +88,7 @@ func (a *App) liveJobs() []liveJob {
 			if v.Status != "Queued" && v.Status != "Downloading" {
 				continue
 			}
-			j := liveJob{Channel: c.ID, ID: v.ID, Progress: v.Progress, Stage: v.Stage, Transfer: v.Transfer}
+			j := liveJob{Channel: c.ID, ID: v.ID, Progress: v.Progress, Stage: v.Stage, DownloadQuality: v.DownloadQuality, Transfer: v.Transfer}
 			if v.Status == "Queued" {
 				source := videoSource(c, *v)
 				rule := p.Sources[source]

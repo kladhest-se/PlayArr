@@ -1620,8 +1620,8 @@ async function sync(force=false){
   const key=jobKey(job.Channel,job.ID),pair=liveVideos.get(key)
   if(!pair)continue
   const v=pair[1]
-  if(v.Progress!==job.Progress||v.Stage!==job.Stage||v.Waiting!==job.Waiting||JSON.stringify(v.Transfer)!==JSON.stringify(job.Transfer))changed.add(key)
-  Object.assign(v,{Progress:job.Progress,Stage:job.Stage,Waiting:job.Waiting,Transfer:job.Transfer})
+  if(v.DownloadQuality!==job.DownloadQuality||v.Progress!==job.Progress||v.Stage!==job.Stage||v.Waiting!==job.Waiting||JSON.stringify(v.Transfer)!==JSON.stringify(job.Transfer))changed.add(key)
+  Object.assign(v,{DownloadQuality:job.DownloadQuality,Progress:job.Progress,Stage:job.Stage,Waiting:job.Waiting,Transfer:job.Transfer})
  }
  if(data.Library){render();previous=data.Version;return}
  if(conversionChanged&&view==="History"){render();return}

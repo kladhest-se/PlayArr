@@ -60,6 +60,7 @@ type Video struct {
 	Hold, Locked, Missing    bool
 	Attempts                 int
 	Rank, NextTry            int64
+	DownloadQuality          string        `json:",omitempty"`
 	Stage                    string        `json:",omitempty"`
 	Transfer                 *TransferSize `json:",omitempty"`
 	AirStamp                 string
@@ -727,6 +728,8 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 	p := a.prefs()
 	profile := p.downloadProfile(item.Profile)
 	originalProfile := profile
+	video.DownloadQuality = profile.downloadLabel()
+	progress(0)
 	if disk(base).Free < uint64(p.Reserve)<<30 || disk(temp).Free < uint64(p.Reserve)<<30 {
 		return errors.New("Low free space")
 	}
@@ -893,7 +896,7 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 			return errors.New("FFmpeg could not extract SVT audio")
 		}
 	}
-	video.Stage = "Importing"
+	video.Stage = "Checking download"
 	video.Transfer = nil
 	progress(99)
 	files, e := os.ReadDir(tmp)
@@ -975,6 +978,11 @@ func (a *App) download(temp string, item Channel, video *Video, progress func(fl
 				workDir = arrStageDir
 			}
 		}
+		video.Stage = "Importing"
+		if video.staged != "" {
+			video.Stage = "Staging"
+		}
+		progress(99)
 		partial := filepath.Join(workDir, "."+rand.Text()+".part")
 		dest, e := root.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 		if e != nil {
@@ -1127,6 +1135,7 @@ func (a *App) claimDownload() func() {
 	}
 	before := *pick
 	pick.Error = ""
+	pick.DownloadQuality = ""
 	pick.Stage = "Downloading"
 	pick.NextTry = 0
 	pick.Rank = 0
@@ -1226,7 +1235,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 									v.Status = "Processing"
 									var modified, size int64
 									fmt.Sscanf(v.LocalRevision, "%d-%d", &modified, &size)
-									a.arr.enqueueDownload(arrItem{c.ID, v.ID, c.Title + " · " + v.Title, c.Base, selected.staged, size, modified}, filepath.Join(c.Folder, v.LocalPath))
+									a.arr.enqueueDownload(arrItem{c.ID, v.ID, c.Title + " · " + v.Title, c.Base, selected.staged, size, modified}, filepath.Join(c.Folder, v.LocalPath), selected.DownloadQuality, selected.Height)
 								} else {
 									a.channels[ci].recordLocal(*v)
 									if selected.Replacing {
@@ -1268,6 +1277,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 								a.plexChanged(c, events...)
 							}
 						} else {
+							v.DownloadQuality = selected.DownloadQuality
 							v.Stage = selected.Stage
 							v.Transfer = selected.Transfer
 							v.Progress = p
@@ -1288,7 +1298,7 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Arr-Version", "0.1-0084")
+	w.Header().Set("X-Arr-Version", "0.1-0085")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; img-src data: https://yt3.googleusercontent.com https://yt3.ggpht.com https://m.media-amazon.com https://static.tvmaze.com https://i.ytimg.com https://www.svtstatic.se https://imageproxy.a2d.tv https://*.nrk.no https://*.dr.dk https://*.yle.fi https://*.vimeocdn.com https://*.ttvnw.net https://*.jtvnw.net https://*.twitchcdn.net; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	prefs := a.prefs()

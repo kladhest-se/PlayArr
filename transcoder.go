@@ -37,6 +37,8 @@ type arrProgress struct {
 	Bytes                          int64
 }
 type arrJob struct {
+	DownloadQuality                                        string `json:",omitempty"`
+	SourceHeight                                           int    `json:",omitempty"`
 	Stats, VerifyStats                                     *arrProgress
 	EncodedAt, VerifyAt, ReceiveAt, FinishedAt, ResultSize int64
 	FallbackReason                                         string
@@ -197,7 +199,7 @@ func (c arrConfig) call(ctx context.Context, j arrJob, progress func(arrResponse
 	}
 
 	req.Header.Set("X-Transcode-Client", c.clientID())
-	req.Header.Set("X-Arr-Version", "0.1-0084")
+	req.Header.Set("X-Arr-Version", "0.1-0085")
 	if len(j.Title) > 0 && len(j.Title) <= 1024 {
 		req.Header.Set("X-Arr-Title", base64.RawURLEncoding.EncodeToString([]byte(j.Title)))
 	}
@@ -440,10 +442,10 @@ func (q *arrQueue) stagePath(target string) string {
 	return filepath.Join(arrStageDir, ".arr-incoming-"+rand.Text()+filepath.Ext(target))
 }
 
-func (q *arrQueue) enqueueDownload(item arrItem, target string) {
+func (q *arrQueue) enqueueDownload(item arrItem, target, quality string, height int) {
 	q.Lock()
 	defer q.Unlock()
-	j := arrJob{ID: rand.Text(), arrItem: item, Target: target}
+	j := arrJob{ID: rand.Text(), arrItem: item, Target: target, DownloadQuality: quality, SourceHeight: height}
 	j.inspect(q.Profile, true)
 	j.Rules = q.Rules
 	q.Jobs = append(q.Jobs, j)

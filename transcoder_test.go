@@ -284,7 +284,7 @@ func TestArrTLS(t *testing.T) {
 			}
 			app.channels = []Channel{{ID: "c", Base: base, Folder: "Show", Videos: []Video{{ID: "ep", Status: "Processing", LocalPath: filepath.Base(target), LocalRevision: revision(info)}}}}
 
-			app.arr.enqueueDownload(arrItem{"c", "ep", "title", base, stage, info.Size(), info.ModTime().UnixNano()}, target)
+			app.arr.enqueueDownload(arrItem{"c", "ep", "title", base, stage, info.Size(), info.ModTime().UnixNano()}, target, "HD", 1080)
 			j := &app.arr.Jobs[len(app.arr.Jobs)-1]
 			if target == "Show/recovery.mp4" {
 				j.State = "Cancelled"
@@ -748,5 +748,16 @@ func TestMissingStagedRecovery(t *testing.T) {
 				t.Fatal("queue not persisted")
 			}
 		})
+	}
+}
+
+func TestDownloadProfileDetails(t *testing.T) {
+	p := Profile{Name: "Best available", Container: "mp4", Max: 1080, Codec: "h264"}
+	if !strings.Contains(p.downloadLabel(), "1080p") || !strings.Contains(p.args()[1], "[height<=1080]") {
+		t.Fatal(p.downloadLabel(), p.args())
+	}
+	p.Max = 0
+	if !strings.Contains(p.downloadLabel(), "No resolution limit") {
+		t.Fatal(p.downloadLabel())
 	}
 }

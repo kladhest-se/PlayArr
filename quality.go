@@ -205,3 +205,18 @@ func (p Profile) svtArgs(id, link string) []string {
 	}
 	return append(args, link)
 }
+
+func (p Profile) downloadLabel() string {
+	if p.Container == "audio" {
+		return p.Name + " · Audio only"
+	}
+	limit := "No resolution limit"
+	if p.Max > 0 {
+		limit = fmt.Sprintf("Up to %dp", p.Max)
+	}
+	codec := "Any codec"
+	if p.Codec != "" {
+		codec = strings.ToUpper(p.Codec) + " preferred"
+	}
+	return strings.Join([]string{p.Name, limit, codec}, " · ")
+}

@@ -1111,15 +1111,30 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
   function step(label,detail=''){steps.push([label,detail])}
   let index=0,done=false,problem=false,label='',worker='',percent
   if(!j){
-   if(!v){status.textContent='This item is no longer in the queue.';return}
+   if(!v||v.Status==='Available'){
+    status.textContent=v?'Available · Not queued':'This item is no longer in the queue.'
+    list.replaceChildren();info.replaceChildren();last='';return
+   }
    done=v.Status==='Downloaded'
    problem=v.Status==='Failed'
-   label=done?'Imported':v.Waiting||v.Stage||v.Status
-   step('Download',done||v.Status==='Processing'?'':label)
-   if(v.Status==='Downloading')percent=pod?(v.Size?Math.floor(100*v.Received/v.Size):undefined):v.Progress
-   if(!done)step('Check file and apply matching rules','Video conversion depends on the source and settings')
+   const stage=v.Stage,staging=stage==='Staging'||v.Status==='Processing'
+   label=done?'Imported':v.Waiting||stage||v.Status
+   if(v.Status==='Processing')label='Waiting for file analysis'
+   step('Download')
+   if(v.Status==='Downloading'&&(!stage||stage==='Downloading'))percent=pod?(v.Size?Math.floor(100*v.Received/v.Size):undefined):v.Progress
+   if(['Merging','Subtitles'].includes(stage)){index=steps.length;step(stage==='Merging'?'Merge video and audio':'Process subtitles')}
+   if(!done){
+    if(stage==='Checking download')index=steps.length
+    step('Check downloaded file')
+    if(staging){
+     index=steps.length
+     step('Stage outside the library folder')
+     if(v.Status==='Processing')index=steps.length
+     step('Analyze file and check rules')
+    }
+   }
+   if(stage==='Importing')index=steps.length
    step('Import into library')
-   if(v.Status==='Processing')index=1
   }else{
    const scan=j.Op==='scan'||j.Detail==='Imported original',s=j.State,verify=verificationPercent(j)
    worker=x.Servers?.find(a=>a.Address===j.Worker)?.Name||j.Worker||''
@@ -1129,10 +1144,13 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
    label=local?'Waiting for a worker':s==='Checking'&&!scan?'Submitting to worker':s==='Encoding'?'Transcoding':s
    if(verify!==null)label=['Verifying video and audio',j.VerifyStats?.Verifier].filter(Boolean).join(' · ')
    else if(s==='Encoding'&&j.Stats?.Encoder)label+=' · '+(/vaapi|nvenc|qsv/.test(j.Stats.Encoder)?'GPU':j.Stats.Encoder==='copy'?'Stream copy':'CPU')
-   if(!done&&!problem&&x.Paused)label='Queue paused · '+label
+   if(x.Paused&&['Queued','Waiting'].includes(s))label=scan?'Conversions paused · Waiting for analysis':'Conversions paused · Waiting for conversion'
    if(j.Position&&s==='Waiting')label+=' #'+j.Position
    if(j.Target){step('Download');step('Stage outside the library folder')}
-   index=steps.length
+   if(x.Paused&&['Queued','Waiting'].includes(s)&&scan){
+    index=steps.length
+    step('Conversions paused','Resume the conversion queue to start analysis.')
+   }else index=steps.length
    step('Analyze file and check rules',scan&&worker?'Remote inspection':'')
    if(!scan){
     index=steps.length
@@ -1146,12 +1164,12 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
     step('Receive and check transfer',elapsed(j.ReceiveAt,j.FinishedAt))
    }
    if(s==='Importing')index=steps.length
-   if(!scan||s==='Importing'||s==='Complete')step('Import and save library record')
+   if(!scan||j.Target||s==='Importing'||s==='Complete')step('Import and save library record')
    if(problem){steps.splice(index);step(scan?'Inspection':'Conversion',s)}
   }
   if(done)index=steps.length
   const summary=label+(Number.isFinite(percent)?' · '+percent+'%':'')
-  const details=[['Status details',j?.Detail||(!j&&v?.Error)],['Worker',worker],['Destination',j?.Target&&(j.Op==='convert'&&j.Detail!=='Imported original'?j.Target.replace(/\.[^/.]+$/,'.mp4'):j.Target)],['Remote job',j?.JobID],['Refresh after import',notifications&&notifications+' · matching libraries only, delivery unconfirmed']]
+  const details=[['Download profile',j?.DownloadQuality||v?.DownloadQuality],['Downloaded resolution',j?.SourceHeight&&j.SourceHeight+'p'],['Status details',j?.Detail||(!j&&v?.Error)],['Worker',worker],['Destination',j?.Target&&(j.Op==='convert'&&j.Detail!=='Imported original'?j.Target.replace(/\.[^/.]+$/,'.mp4'):j.Target)],['Remote job',j?.JobID],['Refresh after import',notifications&&!problem&&notifications+' · matching libraries only']]
   if(j){
    const stats=verificationPercent(j)!==null?j.VerifyStats:j.Stats
    const size=n=>(n/1048576).toFixed(1)+' MiB'
@@ -1164,7 +1182,7 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
     details.unshift(['Current speed',[stats.FPS>0&&stats.FPS.toFixed(1)+' fps',stats.Speed.toFixed(2)+'×',eta>0&&duration(eta)+' left'].filter(Boolean).join(' · ')])
    }
   }
-  const key=JSON.stringify([steps,index,problem,summary,details])
+  const key=JSON.stringify([steps,index,problem,summary,details,x.Paused])
   if(key===last)return
   last=key
   status.textContent=summary
@@ -1185,6 +1203,16 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
     bar.max=100;bar.value=percent;bar.setAttribute('aria-label',name)
    }
   })
+  if(j&&x.Paused&&['Queued','Waiting'].includes(j.State)){
+   const resume=add(info,'button','Resume conversion queue')
+   resume.type='button'
+   resume.onclick=async()=>{
+    if(!await arrConfirm('Resume conversion queue','Resume all waiting conversions in PlayArr?'))return
+    resume.disabled=true
+    try{await request({Op:'resume'});clearTimeout(timer);await refresh()}
+    catch(e){status.textContent=e.message;resume.disabled=false}
+   }
+  }
   for(const [name,value] of details)if(value){add(info,'small',name);add(info,'div',value)}
  }
  async function refresh(){
@@ -1195,8 +1223,8 @@ arrUI.jobProgress=function(pod,channel,episode,initial){
    if(!d.open)return
    const j=(x.Jobs||[]).find(j=>id?j.ID===id:j.Target&&j.Channel===channel&&j.Episode===episode)
    if(j){id=j.ID;paint(j,x);if(['Complete','Skipped','Eligible'].includes(j.State))return}
-   else if(id){status.textContent='Job left the queue. Check History for the result.';return}
-   else {const v=item();paint(null,x,v);if(!v||v.Status==='Downloaded')return}
+   else if(id){d.close();return}
+   else {const v=item();paint(null,x,v);if(!v||['Downloaded','Available'].includes(v.Status))return}
   }catch{last='';status.textContent='Unable to refresh progress. Retrying…'}
   if(d.open)timer=setTimeout(refresh,2000)
  }
@@ -2000,7 +2028,7 @@ document.addEventListener('visibilitychange',async()=>{
  try{
   const response=await fetch(location.pathname,{method:'HEAD',cache:'no-store'})
   const version=response.headers.get('X-Arr-Version')
-  if(!response.ok||!version||version==='0.1-0084'||document.getElementById('arrReload'))return
+  if(!response.ok||!version||version==='0.1-0085'||document.getElementById('arrReload'))return
   const button=document.createElement('button')
   button.id='arrReload'
   button.textContent='Updated to '+version+' · Reload'
