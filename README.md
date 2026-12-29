@@ -72,6 +72,24 @@ Open Settings → Connections and select the saved Plex or Jellyfin connection. 
 
 In Settings → Remote Transcoding, enter the HTTPS address and client API key. For shared delivery enter the local share root, for example `/volume1/media_brokkrmedia`. Test and save retrieves the server hostname and UUID and verifies `<root>/<worker UUID>/finished/<client ID>`. Leave the path blank for HTTPS delivery. Original files must be mounted on the worker with aliases matching library directory names. Existing explicit media prefixes remain supported.
 
+## Optional YouTube access on Synology
+
+Try public access first. In **Settings → Services → YouTube**, select **Test access & resume**. A successful test releases paused downloads. Use **History → Retry** for an earlier failed download. The test checks video access and cannot confirm account identity.
+
+If you need to use your own session, treat the file like a password. [yt-dlp warns about account restrictions](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies). Only use a trusted NAS and secure the dashboard before enabling this.
+
+1. **Safari on Mac** — [Safari’s built-in export](https://support.apple.com/guide/safari/export-browsing-data-ibrwebf10132/mac) omits cookies. [yt-dlp on macOS](https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/cookies.py) can use Safari locally, including a custom database path. The NAS cannot read your Mac’s session directly. Never upload a Safari database or a [full browser export](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp). Safari can upload an existing Netscape cookie file. If you already have one for YouTube only, skip to step 3.
+2. **Firefox** — Use a separate profile just for YouTube. If you trust a [site-specific exporter](https://addons.mozilla.org/en-US/firefox/addon/export-cookies-txt/), review its permissions first. On YouTube choose **current domain** only and save as `youtube.cookies.txt` in [Netscape format](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp). PlayArr rejects files containing domains outside `youtube.com` and its subdomains. Never transfer an all-sites export.
+3. **Import** — Enable dashboard sign-in and open **Settings → Services → YouTube** over HTTPS in Safari or Firefox. Select **Import cookie file** and choose the file (1 MiB maximum). Confirm if replacing an existing session. An invalid upload leaves the saved file untouched. Skip to step 4.
+
+   **Manual alternative** — Use SFTP to upload the file to your private NAS home folder. For the standard DSM package, run the following in an SSH session on the NAS as an administrator. Check the destination against the path shown in YouTube settings first.
+
+```sh
+sudo install -m 600 -o sc-playarr -g sc-playarr "$HOME/youtube.cookies.txt" /var/packages/PlayArr/var/youtube.cookies.txt
+```
+
+4. **Verify** — Reopen the YouTube settings and select **Test access & resume**. The app reads the file on each new YouTube download. Once installed, delete the temporary copies from the Mac and NAS home folder. To return to public access, select **Remove session** in YouTube settings. If the session expires, repeat the steps.
+
 ## YouTube pacing
 
 YouTube transfers run one at a time and wait two minutes after each download attempt. Set the delay to 0–3600 seconds in Settings → Services → YouTube. Zero disables pacing. The timer is local to this process and resets on restart.

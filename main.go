@@ -1331,6 +1331,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if r.URL.Path == "/api/youtubeSession" {
+		manageYTSession(w, r, a.config, !openWeb)
+		return
+	}
 	if r.URL.Path == "/api/youtubeStatus" || r.URL.Path == "/api/youtubeTest" {
 		if r.Method != "POST" || r.Header.Get("X-PlayArr") != "1" {
 			http.Error(w, "Invalid request", 403)
