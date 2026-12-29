@@ -1237,6 +1237,10 @@ arrUI.conversions=async(host,pod,queue=false)=>{
    const n=++seq
    try{
     const x=await request({Op,ID})
+    if(x.SourceMissing&&Op==='retry'){
+     if(await arrConfirm('Download again','The staged file is missing. Download the video again using your current quality settings?'))return poll('redownload',ID)
+     return poll()
+    }
     if(!panel.isConnected||n!==seq)return
     if(x.Linked&&!launch.isConnected)tools.prepend(launch)
     if(!x.Linked)launch.remove()
@@ -1272,11 +1276,12 @@ arrUI.conversions=async(host,pod,queue=false)=>{
        bar.max=100;bar.value=verify??j.Percent;bar.setAttribute('aria-label',state+' '+j.Title)
       }
       const controls=el('div','',row)
-      Object.assign(controls.style,{display:'flex',flexWrap:'wrap',gap:'6px',justifyContent:'flex-end'})
+      Object.assign(controls.style,{maxWidth:'min(320px,65vw)',display:'flex',flexWrap:'wrap',gap:'6px',justifyContent:'flex-end'})
       function action(op,title){
        const b=el('button',title,controls)
        b.type='button'
        b.onclick=async()=>{
+        if(op==='forget'&&!await arrConfirm('Remove from queue','Remove “'+j.Title+'” from the queue? Any remaining staged file will stay on disk.'))return
         if(op==='discard'&&!await arrConfirm('Delete file','Permanently delete the staged download for “'+j.Title+'” and remove this job? Library files will stay untouched. You can download it again manually.'))return
         if(op==='original'&&!await arrConfirm('Import original?','Keep the downloaded file without transcoding it.'))return
         b.disabled=true
@@ -1285,7 +1290,7 @@ arrUI.conversions=async(host,pod,queue=false)=>{
       }
       if(['Failed','Cancelled'].includes(j.State)){
        action('retry','Retry')
-       if(j.Target){action('original','Import original');action('discard','Delete file')}
+       if(j.Target){action('original','Import original');action('discard','Delete file');action('forget','Remove from queue')}
       }
       else if(j.State!=='Importing')action('cancel','Cancel')
      }
@@ -1995,7 +2000,7 @@ document.addEventListener('visibilitychange',async()=>{
  try{
   const response=await fetch(location.pathname,{method:'HEAD',cache:'no-store'})
   const version=response.headers.get('X-Arr-Version')
-  if(!response.ok||!version||version==='0.1-0083'||document.getElementById('arrReload'))return
+  if(!response.ok||!version||version==='0.1-0084'||document.getElementById('arrReload'))return
   const button=document.createElement('button')
   button.id='arrReload'
   button.textContent='Updated to '+version+' · Reload'

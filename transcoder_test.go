@@ -703,3 +703,50 @@ func TestDiscardStaged(t *testing.T) {
 		t.Fatal("library changed")
 	}
 }
+
+func TestMissingStagedRecovery(t *testing.T) {
+	for _, op := range []string{"forget", "discard", "redownload"} {
+		t.Run(op, func(t *testing.T) {
+			base := t.TempDir()
+			a := open(t.TempDir(), base)
+			defer a.db.Close()
+			q := &a.arr
+			q.dir = t.TempDir()
+			q.Paused = true
+			if op == "forget" {
+				base = filepath.Join(base, "offline")
+			}
+			a.channels = []Channel{{ID: "c", Base: base, Videos: []Video{{ID: "ep", Status: "Processing", LocalPath: "library.mp4", LocalRevision: "1-2"}}}}
+			q.Jobs = []arrJob{{ID: "job", State: "Failed", Target: "library.mp4", arrItem: arrItem{"c", "ep", "title", base, filepath.Join(arrStageDir, ".arr-incoming-test.mp4"), 2, 1}}}
+			run := func(action string) string {
+				t.Helper()
+				w := httptest.NewRecorder()
+				a.arrAction(w, httptest.NewRequest("POST", "/", nil), arrCommand{Op: action, ID: "job"})
+				if w.Code != 200 {
+					t.Fatal(w.Body.String())
+				}
+				return w.Body.String()
+			}
+			want := "Available"
+			if op == "redownload" {
+				if err := os.Mkdir(filepath.Join(base, arrStageDir), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(run("retry"), "SourceMissing") || q.Jobs[0].State != "Failed" {
+					t.Fatal("missing confirmation")
+				}
+				want = "Queued"
+			}
+			run(op)
+			v := a.channels[0].Videos[0]
+			if len(q.Jobs) != 0 || !q.Paused || v.Status != want || v.Skipped != (want == "Available") {
+				t.Fatal("unexpected recovery", v.Status)
+			}
+			data, err := os.ReadFile(filepath.Join(q.dir, "arrtranscoder.json"))
+			var saved arrQueue
+			if err != nil || json.Unmarshal(data, &saved) != nil || len(saved.Jobs) != 0 || !saved.Paused {
+				t.Fatal("queue not persisted")
+			}
+		})
+	}
+}
