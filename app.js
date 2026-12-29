@@ -1582,6 +1582,9 @@ function render(){
   link.type='button';link.className='arrTraceLink';link.textContent='View progress ›'
   link.onclick=e=>{e.stopPropagation();arrUI.jobProgress(false,row.dataset.c,row.dataset.v)}
   row.querySelector('.grow')?.append(link)
+  row.addEventListener('click',e=>{
+   if(!e.target.closest('button,a,input,select,details,label,[data-action]')&&!window.getSelection()?.toString()){e.stopPropagation();link.click()}
+  })
  }
  if(view==='Queue'){dragQueue();arrUI.conversions(main.querySelector('.body'),false,true)}
  if(c)bindMediaSearch(c,prior,selection)
