@@ -1577,6 +1577,12 @@ function render(){
  main.innerHTML=body
  if(showPath&&c)main.querySelector('.titleFolder').open=true
  if(view==='Library'&&!c)desk.showSelection()
+ if(view==='Queue')for(const row of $('main').querySelectorAll('.row[data-v]')){
+  const link=document.createElement('button')
+  link.type='button';link.className='arrTraceLink';link.textContent='View progress ›'
+  link.onclick=e=>{e.stopPropagation();arrUI.jobProgress(false,row.dataset.c,row.dataset.v)}
+  row.querySelector('.grow')?.append(link)
+ }
  if(view==='Queue'){dragQueue();arrUI.conversions(main.querySelector('.body'),false,true)}
  if(c)bindMediaSearch(c,prior,selection)
 }

@@ -568,3 +568,17 @@ func TestBlockedConversionHistory(t *testing.T) {
 		t.Fatal("stale failure after retry")
 	}
 }
+
+func TestActivityTracksFinishedJob(t *testing.T) {
+	a := &App{}
+	a.arr.dir = t.TempDir()
+	a.arr.Jobs = []arrJob{{ID: "active", State: "Encoding"}, {ID: "finished", State: "Complete"}}
+	for id, want := range map[string]string{"": "active", "finished": "finished", "missing": ""} {
+		w := httptest.NewRecorder()
+		a.arrAction(w, httptest.NewRequest("POST", "/", nil), arrCommand{Op: "activity", ID: id})
+		var result struct{ Jobs []arrJob }
+		if json.Unmarshal(w.Body.Bytes(), &result) != nil || (want == "" && len(result.Jobs) != 0) || (want != "" && (len(result.Jobs) != 1 || result.Jobs[0].ID != want)) {
+			t.Fatal(w.Body.String())
+		}
+	}
+}
