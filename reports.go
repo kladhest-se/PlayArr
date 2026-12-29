@@ -63,7 +63,7 @@ func (a *App) reporting() {
 	v := buildRef
 	channel := "Package"
 	if v == "" {
-		v = "0.1-0098"
+		v = "0.1-0099"
 	} else {
 		channel = "stable"
 		a.db.QueryRow("SELECT target FROM update_source WHERE id=1").Scan(&channel)

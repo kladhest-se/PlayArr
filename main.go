@@ -1242,7 +1242,12 @@ func (a *App) runDownload(temp string, item Channel, selected Video) {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Arr-Version", "0.1-0098")
+	w.Header().Set("X-Arr-Version", "0.1-0099")
+	build := buildRef
+	if build == "" {
+		build = w.Header().Get("X-Arr-Version")
+	}
+	w.Header().Set("X-Arr-Build", build)
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; img-src data: https://yt3.googleusercontent.com https://yt3.ggpht.com https://m.media-amazon.com https://static.tvmaze.com https://i.ytimg.com https://www.svtstatic.se https://imageproxy.a2d.tv https://*.nrk.no https://*.dr.dk https://*.yle.fi https://*.vimeocdn.com https://*.ttvnw.net https://*.jtvnw.net https://*.twitchcdn.net; frame-ancestors 'none'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	prefs := a.prefs()
@@ -1414,7 +1419,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/playarr" || r.URL.Path == "/playarr/") {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		htmlPage := strings.Replace(page, "__NO_LOGIN__", strconv.FormatBool(a.loginDisabled), 1)
+		htmlPage := strings.Replace(page, "__ARR_BUILD__", html.EscapeString(build), 1)
+		htmlPage = strings.Replace(htmlPage, "__NO_LOGIN__", strconv.FormatBool(a.loginDisabled), 1)
 		mode := "protected"
 		if openWeb {
 			mode = "open"
