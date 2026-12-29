@@ -89,3 +89,7 @@ Scan library checks compatibility without replacing files. Scan again after chan
 ## Remote jobs in Activity → Queue
 
 Enable automatic conversion in Settings → Remote Transcoding after testing the worker. New video downloads wait in a hidden file in the destination directory while the app checks them with local ffprobe (SynoCommunity FFmpeg 8). BrokkrMedia handles fallback inspection when local stream information is unavailable. The app imports the original when the profile skips conversion or installs the verified MP4 after conversion. If a staged job fails or is cancelled, use Retry or Import original. Scan & manage videos opens the library scan and conversion controls. Download pauses and conversion pauses remain independent.
+
+### Automatic conversion rules
+
+Open Settings → Quality → Video conversion rules. Manual leaves downloads alone. When reachable checks the enabled workers before submitting a matching job. A busy server can queue it. If none responds for that media root, the original is kept. Always queue retains the existing automatic workflow with retry for failures. Source codec, minimum height and video re-encoding filters apply to new automatic jobs only. Manual scans still evaluate the full output profile. Audio podcasts are excluded.

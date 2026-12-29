@@ -19,7 +19,7 @@ import (
 	_ "time/tzdata"
 )
 
-const release = "0.1-0068"
+const release = "0.1-0069"
 
 type Profile struct {
 	AutoUpgrade                                  bool

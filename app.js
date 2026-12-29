@@ -1260,6 +1260,7 @@ async function dashboard(key){
  for(const name of ['TVmaze'])action('Test '+name,async()=>{await sys('provider',{Name:name});await dashboard(key);error({message:name+' reachable'})},host)
  }else if(key==='Profiles'){
  host.innerHTML=group('New downloads','<label>Default quality<select name="Default"></select></label><small>Best available uses the highest available resolution. A limit allows lower resolutions when needed. Individual titles and sources can override this setting.</small>')+
+ '<button type="button" data-act="Transcoding">Video conversion rules</button>'+
  '<h3>Profiles</h3><div class="grid profileGrid arrProfiles"></div>'+
  '<details class="arrAdvanced"><summary>Episode filename labels</summary><p>Use {quality} in the episode filename to include the measured resolution. These labels only affect file naming.</p>'+
  Object.entries(p.Labels||{}).sort(([a],[b])=>parseInt(a)-parseInt(b)).map(([k,v])=>'<label>'+esc(k)+'<input data-resolution="'+esc(k)+'" value="'+esc(v)+'" placeholder="'+esc(k)+'"></label>').join('')+
