@@ -37,7 +37,12 @@ func (p Preferences) priority(c Channel, v Video) int {
 	return n
 }
 func (c *Channel) queueMissing(fresh map[string]bool, prefs ...Preferences) {
-	if !c.Monitor || c.Single {
+	c.eachWanted(fresh, func(v *Video) { v.Status = "Queued" }, prefs...)
+}
+
+// A library snapshot has no newly discovered releases. Only refresh supplies fresh IDs.
+func (c *Channel) eachWanted(fresh map[string]bool, visit func(*Video), prefs ...Preferences) {
+	if !c.Monitor || c.Single || c.Mode == "Off" {
 		return
 	}
 	first, latest := 999999, 0
@@ -98,7 +103,7 @@ func (c *Channel) queueMissing(fresh map[string]bool, prefs ...Preferences) {
 		if v.Expires != "" && v.Expires < time.Now().UTC().Format(time.DateOnly) {
 			continue
 		}
-		v.Status = "Queued"
+		visit(v)
 	}
 }
 

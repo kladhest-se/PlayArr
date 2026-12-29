@@ -1010,7 +1010,7 @@ function collectionEmpty(page){
  const [title,description]={
   'Statistics':['No library statistics yet','Add a show, movie or creator to see your library breakdown.'],
   'History':['No download history yet','Finished downloads and failed attempts will appear here.'],
-  'Wanted':['No videos waiting','Available videos from your library will appear here.'],
+  'Wanted':['No videos waiting','Only available videos selected by monitoring appear here. Older videos are still available in the library.'],
   'Expiring Soon':['No upcoming expirations','Only confirmed expiry dates within '+expiryDays+' days appear here.']
  }[page]
  return '<div class="empty collectionEmpty"><h2>'+title+'</h2><p class="muted">'+description+'</p>'+button('Library','Open library')+'</div>'
@@ -1042,7 +1042,7 @@ function collection(pairs){
  }
  }else{
  const data=pairs.filter(([c,v])=>(
- view==='History'?v.Finished:view==='Wanted'?v.Status==='Available'&&!c.Single:v.Expires&&v.Expires>=today&&v.Expires<=end))
+ view==='History'?v.Finished:view==='Wanted'?v.Status==='Available'&&v.Wanted:v.Expires&&v.Expires>=today&&v.Expires<=end))
  data.sort(([c,a],[d,b])=>view==='History'?b.Finished-a.Finished:view==='Wanted'?c.Title.localeCompare(d.Title):a.Expires.localeCompare(b.Expires))
  if(data.length&&view==='History'){
  const groups=new Map()
@@ -1641,7 +1641,8 @@ async function sync(force=false){
   liveVideos.clear()
   for(const c of channels){
    c.Videos??=[]
-   for(const v of c.Videos)cacheWatch(c,v)
+   const wanted=new Set(data.Wanted?.[c.ID]||[])
+   for(const v of c.Videos){v.Wanted=wanted.has(v.ID);cacheWatch(c,v)}
    for(const v of c.Videos)if(active(v))liveVideos.set(jobKey(c.ID,v.ID),[c,v])
   }
  }

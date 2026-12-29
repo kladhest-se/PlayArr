@@ -31,3 +31,25 @@ func TestAddMonitoring(t *testing.T) {
 		t.Fatal("ignored explicit off")
 	}
 }
+
+func TestWantedSnapshot(t *testing.T) {
+	c := Channel{Monitor: true, Mode: "Future", Videos: []Video{{ID: "archive", Status: "Available"}, {ID: "skip", Status: "Available", Skipped: true}, {ID: "new", Status: "Available"}}}
+	for mode, want := range map[string]int{"Future": 0, "": 0, "Off": 0, "All": 2, "Missing": 2} {
+		c.Mode = mode
+		count := 0
+		c.eachWanted(nil, func(v *Video) {
+			count++
+			if v.Skipped {
+				t.Fatal("skipped video")
+			}
+		}, Preferences{})
+		if count != want {
+			t.Fatalf("%q got %d wanted, expected %d", mode, count, want)
+		}
+	}
+	c.Mode = "Future"
+	c.queueMissing(map[string]bool{"new": true}, Preferences{})
+	if c.Videos[0].Status != "Available" || c.Videos[2].Status != "Queued" {
+		t.Fatal(c.Videos)
+	}
+}

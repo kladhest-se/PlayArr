@@ -36,6 +36,14 @@ func (a *App) serveLibrary(w http.ResponseWriter, r *http.Request) {
 		if a.saveErr != nil {
 			warning = a.saveErr.Error()
 		}
+		var wanted map[string][]string
+		if full != nil {
+			wanted = make(map[string][]string)
+			for i := range a.channels {
+				c := &a.channels[i]
+				c.eachWanted(nil, func(v *Video) { wanted[c.ID] = append(wanted[c.ID], v.ID) }, a.sys.Pref)
+			}
+		}
 		var roots []string
 		if full != nil && a.db != nil {
 			if rows, e := a.db.Query("SELECT DISTINCT json_extract(CAST(data AS TEXT),'$.Local') FROM playback_maps"); e == nil {
@@ -49,13 +57,14 @@ func (a *App) serveLibrary(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		payload = struct {
+			Wanted    map[string][]string `json:",omitempty"`
 			SyncRoots []string
 			Version   string
 			Library   *[]Channel
 			Blocked   []liveConversion
 			Jobs      []liveJob
 			Warning   string
-		}{roots, version, full, blocked, a.liveJobs(), warning}
+		}{wanted, roots, version, full, blocked, a.liveJobs(), warning}
 	}
 	data, err := json.Marshal(payload)
 	a.Unlock()
