@@ -865,8 +865,10 @@ function navigation(pairs){
  (library?['TV Shows','Movies','Creators','Playlists'].map(k=>'<button class="sub '+(category===k?'active':'')+'" data-act="category" data-kind="'+k+'">'+'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="'+subIcons[k]+'"/></svg>'+(k==='Creators'?'Content Creators':k)+'</button>').join(''):'')+
  link('Calendar')+link('Statistics')+link('Wanted','Wanted',0,['Wanted','Expiring Soon'].includes(view))+
  '<small>Activity</small>'+link('Queue','Queue',pairs.filter(([,v])=>active(v)).length,['Queue','Direct'].includes(view))+link('History','History',pairs.filter(([,v])=>v.Status==='Failed').length,['History','Completed','Failed'].includes(view))+
- '<hr>'+link('Settings','Settings',0,settings)+(settings?'<div class="nested">'+settingGroups.flatMap(g=>g[1]).map(key=>settingCards.find(c=>c[0]===key)).map(([id,name])=>link(id,name)).join('')+'</div>':'')+
- link('Status','System',warnings,system)+(system?'<div class="nested">'+systemPages.map(k=>link(k)).join('')+'</div>':'')+(document.documentElement.dataset.accessMode==='protected'?link('logout','Sign out'):'')
+ '<hr>'+link('Settings','Settings',warnings,settings||system)+
+ (settings||system?'<div class="nested">'+settingGroups.map(([title,keys])=>
+  '<details class="settingsGroup" name="preferences"'+(keys.includes(view)?' open':'')+'><summary>'+title+'</summary>'+
+  keys.map(key=>link(key,settingCards.find(c=>c[0]===key)[1])).join('')+'</details>').join('')+'</div>':'')+(document.documentElement.dataset.accessMode==='protected'?link('logout','Sign out'):'')
  for(const b of $('nav').querySelectorAll('[data-act]')){
   if(b.classList.contains('active'))b.setAttribute('aria-current','page')
   b.title=b.textContent.trim()
@@ -1113,7 +1115,7 @@ function saveBlob(blob,name){
 async function dashboard(key){
  channel='';view=key;render();main.scrollTop=0
  const isConfig=configPages.includes(key)
- const head=isConfig?'Settings':'System'
+ const head='Settings'
  main.innerHTML='<div class="bar sticky"><h2>'+head+' · '+(key==='Downloads'?'Media Management':key==='Providers'?'Services':key==='Profiles'?'Quality':key)+'</h2><div class="actions" id="tools"></div></div><div id="dash" class="body workspace">Loading…</div>'
  const host=$('dash'),tools=$('tools')
  try{
@@ -1685,11 +1687,14 @@ function destination(c){
 }
 const kindPicker='<label>Destination for Nordic videos<select id="kind"><option>TV Shows</option><option>Movies</option></select></label>'
 const settingGroups=[
- ['Library',['Downloads','Providers','Metadata','Tags']],
- ['Downloads',['Profiles']],
- ['Application',['General','UI','Transcoding','links','access']]
+ ['Application',['General','UI','access']],
+ ['Media library',['Downloads','Metadata','Tags']],
+ ['Quality & encoding',['Profiles','Transcoding']],
+ ['Integrations',['Providers','links']],
+ ['System',systemPages]
 ]
 const settingCards=[
+ ...systemPages.map((key,i)=>[key,key,['Health, storage and diagnostics','Recover deleted files','Scheduled jobs and maintenance','Database backups and recovery','Versions and release channels','Recent system activity','Application log messages'][i],'M4 4h16v13H4zM2 20h20']),
  ['Downloads','Media Management','Root folders, imports, naming and permissions','M3 13l3-9h12l3 9v7H3z M3 13h18M6 17h1m3 0h1'],
  ['Profiles','Quality','Default quality, video resolution and audio options','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2'],
  ['Providers','Services','Enable services, manage credentials and choose default profiles','M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M5 18a1 1 0 1 0 0 2 1 1 0 1 0 0-2'],
@@ -1775,7 +1780,7 @@ main.addEventListener('input',e=>{
  $('settingCount').hidden=!q
 })
 function settingsPage(){
- return '<div class="bar"><h2>Settings</h2><input id="findSetting" type="search" aria-label="Search settings" placeholder="Search settings"><div class="actions"><button data-guide>Setup guide</button>'+advancedButton()+'</div></div><div class="body settingsList"><p id="settingCount" role="status" hidden></p>'+settingGroups.map(([heading,ids])=>'<h3>'+heading+'</h3>'+ids.map(key=>settingCards.find(c=>c[0]===key)).map(([id,title,desc,path])=>button(id,`<b><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>${title}</b><small>${desc}</small>`)).join('')).join('')+'</div>'
+ return '<div class="bar"><h2>Settings</h2><input id="findSetting" type="search" aria-label="Search settings" placeholder="Search settings"><div class="actions"><button data-guide>Setup guide</button>'+advancedButton()+'</div></div><div class="body settingsList"><p id="settingCount" role="status" hidden></p>'+settingGroups.map(([heading,ids])=>'<section class="settingCluster"><h3>'+heading+'</h3>'+ids.map(key=>settingCards.find(c=>c[0]===key)).map(([id,title,desc,path])=>button(id,`<b><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>${title}</b><small>${desc}</small>`)).join('')+'</section>').join('')+'</div>'
 }
 function advancedButton(){return button('advanced',advanced?'Hide advanced':'Show advanced')}
 function displayDate(s){
