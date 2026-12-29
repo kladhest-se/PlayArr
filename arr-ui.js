@@ -488,7 +488,11 @@ function libraryReview({pod,source,tracks,drawer,read,write,played,position,artw
 function libraryDock({pod,read}){
  const dock=document.createElement('div')
  dock.className='libraryDock'
- if(read('poster',0)){document.body.classList.add('sized');document.body.style.setProperty('--review-size',read('poster',160)||160+'px')}
+ const posterSize=Number(read('poster',0))
+ if(Number.isFinite(posterSize)&&posterSize>0){
+  document.body.style.setProperty('--review-size',posterSize+'px')
+  document.body.classList.add('sized')
+ }
  for(const name of ['Home','Discover','Library','Queue']){
   const b=document.createElement('button')
   b.textContent=name
@@ -909,6 +913,12 @@ const retriedArtwork=new WeakSet()
 document.addEventListener('error',e=>{
  const img=e.target
  if(!(img instanceof HTMLImageElement)||!img.matches('.libopen>img,.podOpen .art>img,.discoveryCard .cover>img')||retriedArtwork.has(img)||!img.src||img.src.startsWith('data:'))return
+ if(img.dataset.banner){
+  e.stopImmediatePropagation()
+  img.src=img.dataset.banner
+  delete img.dataset.banner
+  return
+ }
  retriedArtwork.add(img);e.stopImmediatePropagation()
  const src=img.src
  setTimeout(()=>{if(img.isConnected&&img.src===src&&!img.naturalWidth)img.src=src},1500)
@@ -2105,7 +2115,7 @@ document.addEventListener('visibilitychange',async()=>{
  try{
   const response=await fetch(location.pathname,{method:'HEAD',cache:'no-store'})
   const version=response.headers.get('X-Arr-Version')
-  if(!response.ok||!version||version==='0.1-0091'||document.getElementById('arrReload'))return
+  if(!response.ok||!version||version==='0.1-0092'||document.getElementById('arrReload'))return
   const button=document.createElement('button')
   button.id='arrReload'
   button.textContent='Updated to '+version+' · Reload'

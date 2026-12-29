@@ -1492,8 +1492,15 @@ function libraryPage(list,empty){
  if(!rows.length)return bar+'<div class="empty"><h2>No matching titles</h2>'+button('resetLibrary','Clear filters')+'</div>'
  const table=p.View==='Table',overview=p.View==='Overview'
  const cardList=rows.map(c=>{
- const id=esc(c.ID),title=esc(c.Title),src=desk.artwork(c.ID)||c.Details?.Image?.Medium||c.Art||c.Videos[0]?.Thumb||(!c.Videos[0]?.URL&&c.Videos.length?image(c.Videos[0]):'')
- const art=src?'<img class="'+(c.Kind==='Movies'?'movieArt':'')+'" loading="lazy" alt="" src="'+esc(src)+'">':libraryPlaceholder(c)
+ const id=esc(c.ID),title=esc(c.Title)
+ const creator=['Grid','Posters'].includes(p.View)&&!c.Single&&libraryKind(c)==='Creators'&&service(c)==='YouTube'
+ const custom=desk.artwork(c.ID)||c.Details?.Image?.Medium
+ const fallback=c.Art||c.Videos[0]?.Thumb||(!c.Videos[0]?.URL&&c.Videos.length?image(c.Videos[0]):'')
+ const avatar=creator&&!custom&&c.Avatar
+ const src=custom||avatar||fallback
+ const artClass=creator?'creatorArt':c.Kind==='Movies'?'movieArt':''
+ const backup=avatar&&fallback&&avatar!==fallback?' data-banner="'+esc(fallback)+'"':''
+ const art=src?'<img class="'+artClass+'" loading="lazy" alt=""'+backup+' src="'+esc(src)+'">':libraryPlaceholder(c)
  const count=metadataIndicator(c)||downloadMeter(c,true)
  const actions='<div class="quick"><button data-act="refresh"  data-c="'+id+'" title="Refresh '+title+'">'+desk.svg('refresh')+'</button><button data-act="editItem" data-c="'+id+'" title="Edit '+title+'">'+desk.svg('edit')+'</button></div>'
  const name='<b>'+(c.Favorite?'★ ':'')+title+'</b>'+(c.Kind==='Movies'&&c.Details?.Premiered?' <small>'+esc(c.Details.Premiered.slice(0,4))+(c.Details.Rating?.Average?' · ★ '+esc(c.Details.Rating.Average):'')+'</small>':'')+(p.Options==='Show folders'?'<small>'+esc(c.Base+'/'+c.Folder)+'</small>':'')

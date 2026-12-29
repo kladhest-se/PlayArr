@@ -1042,3 +1042,4 @@ body.day #main .settingsList svg{stroke:#087384}
 .discoveryCard small{margin-top:5px;font-size:13px;color:var(--ui-muted)}
 .discoveryTrack .discoveryCard:is(:hover,:focus-visible){border-color:var(--ui-accent);color:var(--ui-accent)}
 @media(prefers-reduced-motion:no-preference){.discoveryTrack{scroll-behavior:smooth}}
+#main .catalogue:is(.Grid,.Posters) .libopen>img.creatorArt{aspect-ratio:1;object-fit:contain}
