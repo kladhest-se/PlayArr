@@ -1332,7 +1332,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if r.URL.Path == "/api/youtubeSession" {
-		manageYTSession(w, r, a.config, !openWeb)
+		manageYTSession(w, r, a.config)
 		return
 	}
 	if r.URL.Path == "/api/youtubeStatus" || r.URL.Path == "/api/youtubeTest" {
