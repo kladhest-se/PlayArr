@@ -17,6 +17,10 @@ type liveJob struct {
 
 func (a *App) serveLibrary(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	var blocked []liveConversion
+	if r.URL.Query().Has("since") {
+		blocked = a.arr.blockedConversions()
+	}
 	a.Lock()
 	if a.libraryVersion == "" {
 		a.libraryVersion = rand.Text()
@@ -48,9 +52,10 @@ func (a *App) serveLibrary(w http.ResponseWriter, r *http.Request) {
 			SyncRoots []string
 			Version   string
 			Library   *[]Channel
+			Blocked   []liveConversion
 			Jobs      []liveJob
 			Warning   string
-		}{roots, version, full, a.liveJobs(), warning}
+		}{roots, version, full, blocked, a.liveJobs(), warning}
 	}
 	data, err := json.Marshal(payload)
 	a.Unlock()
@@ -118,4 +123,18 @@ func (a *App) liveJobs() []liveJob {
 		}
 	}
 	return jobs
+}
+
+type liveConversion struct{ Channel, ID, State, Detail string }
+
+func (q *arrQueue) blockedConversions() []liveConversion {
+	q.Lock()
+	defer q.Unlock()
+	var blocked []liveConversion
+	for _, j := range q.Jobs {
+		if j.Target != "" && (j.State == "Failed" || j.State == "Cancelled") {
+			blocked = append(blocked, liveConversion{j.Channel, j.Episode, j.State, j.Detail})
+		}
+	}
+	return blocked
 }

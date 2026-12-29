@@ -543,3 +543,28 @@ func TestOrderedProfiles(t *testing.T) {
 		t.Fatal("invalid preset")
 	}
 }
+
+func TestWorkerRejection(t *testing.T) {
+	for _, tc := range []struct {
+		code       int
+		body, want string
+	}{
+		{404, "", "/v2/job"}, {405, "", "/v2/job"}, {403, "Client permission denied", "convert permission"}, {403, "Invalid root or file", "media-video-creator"}, {403, "private data", "Access denied"},
+	} {
+		got := workerRejection(tc.code, strings.NewReader(tc.body), "convert", "media-video-creator")
+		if !strings.Contains(got, tc.want) || strings.Contains(got, "private data") {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestBlockedConversionHistory(t *testing.T) {
+	q := arrQueue{Jobs: []arrJob{{Target: "video.mp4", State: "Failed", Detail: "HTTP 404", arrItem: arrItem{Channel: "c", Episode: "e"}}, {State: "Failed"}}}
+	if got := q.blockedConversions(); len(got) != 1 || got[0].ID != "e" || got[0].Detail != "HTTP 404" {
+		t.Fatal(got)
+	}
+	q.Jobs[0].State = "Queued"
+	if len(q.blockedConversions()) != 0 {
+		t.Fatal("stale failure after retry")
+	}
+}

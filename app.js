@@ -959,9 +959,11 @@ function calendar(pairs,today){
  if(!agenda)$('calDate').onchange=e=>{if(e.target.value){calDate=e.target.value;render()}}
  $('calFilter').onchange=e=>{calFilter=e.target.value;render()}
 }
+let blockedConversions=new Map(), blockedSnapshot=""
 function activityTable(data){
  const dateLabel=view==='Expiring Soon'?'Expires':view==='Wanted'?'Published':'Finished'
  const rows=data.map(([c,v])=>{
+  const blocked=v.Status==="Processing"&&blockedConversions.get(jobKey(c.ID,v.ID))
   const finished=new Date(v.Finished*1000)
   const time=()=>finished.toLocaleTimeString(twelveHour?'en-US':'sv-SE',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:twelveHour})
   const date=view==='Expiring Soon'?displayDate(v.Expires||''):view==='Wanted'?displayDate(v.AirDate||''):!v.Finished?'':view==='History'?time():displayTime(finished)
@@ -975,7 +977,8 @@ function activityTable(data){
    <td><button class="videoTitle" data-act="videoDetails" aria-label="Details for ${esc(name)}">${esc(label)}</button></td>
    <td title="${esc(v.Technical||'')}">${esc(v.Height?v.Height+'p':c.Profile||'Default')}</td>
    <td><span class="logLabel">${dateLabel} </span>${esc(date||'—')}</td>
-   <td><span class="logStatus" data-state="${esc(v.Status)}">${esc(displayStatus(v))}</span>
+   <td><span class="logStatus" data-state="${esc(blocked?.State||v.Status)}">${esc(blocked?"Conversion "+blocked.State.toLowerCase():displayStatus(v))}</span>
+    ${blocked?"<small>"+esc(blocked.Detail)+" · See Queue</small>":""}
     ${extra?'<small>'+esc(extra)+'</small>':''}
     ${v.Error?'<small>'+esc(v.Error)+'</small><small>'+esc(errorAdvice(v))+'</small>':''}
    </td>
@@ -1584,6 +1587,12 @@ async function sync(force=false){
  const request=++syncRequest
  const data=await api('library?since='+encodeURIComponent(force?'':previous))
  if(request!==syncRequest)return
+ const snapshot=JSON.stringify(data.Blocked||[])
+ const conversionChanged=snapshot!==blockedSnapshot
+ if(conversionChanged){
+  blockedSnapshot=snapshot
+  blockedConversions=new Map((data.Blocked||[]).map(j=>[jobKey(j.Channel,j.ID),j]))
+ }
  const warning=$('saveWarning')
  warning.hidden=!data.Warning
  warning.textContent=data.Warning
@@ -1606,6 +1615,7 @@ async function sync(force=false){
   Object.assign(v,{Progress:job.Progress,Stage:job.Stage,Waiting:job.Waiting,Transfer:job.Transfer})
  }
  if(data.Library){render();previous=data.Version;return}
+ if(conversionChanged&&view==="History"){render();return}
  if(!changed.size)return
  for(const key of changed)changedTitles.add(liveVideos.get(key)[0])
  for(const c of changedTitles){
